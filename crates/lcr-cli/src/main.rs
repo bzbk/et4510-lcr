@@ -560,7 +560,7 @@ fn tolerance_text(value: Option<f64>) -> String {
 /// Human form of the comparator nominal value; the firmware uses 0 for "unset".
 fn nominal_text(value: Option<f64>) -> String {
     match value {
-        Some(value) if value == 0.0 => "0 (unset)".to_string(),
+        Some(0.0) => "0 (unset)".to_string(),
         Some(value) => fmt_num(value),
         None => "-".to_string(),
     }
@@ -1705,8 +1705,8 @@ fn cmd_capabilities(cli: &Cli) -> CliResult<()> {
         .max()
         .unwrap_or(4);
     println!(
-        "{:<name_width$}  {:<scpi_width$}  {}",
-        "name", "scpi", "description"
+        "{:<name_width$}  {:<scpi_width$}  description",
+        "name", "scpi"
     );
     for doc in et4510::COMMAND_DOCS {
         println!(
