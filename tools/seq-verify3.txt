@@ -1,0 +1,87 @@
+# Third pass: function-change latency, AUTO parameter, list sweep,
+# output resistance, range subcommands, trigger source, polling rate.
+*IDN?
+
+# restore comparator state touched by the previous pass
+:COMP:STAT OFF
+:COMP:STAT?
+:COMP:TOLERANCE:NOM 0
+:COMP:TOLERANCE:NOM?
+
+# ---- function change latency ----
+:FUNC:IMP:A R
+@sleep 0.6
+:FUNC:IMP:A?
+:FETC:INT?
+*TRG
+@sleep 0.3
+:FETC:INT?
+:FUNC:IMP:A L
+@sleep 0.6
+:FUNC:IMP:A?
+:FETC:INT?
+*TRG
+@sleep 0.3
+:FETC:INT?
+:FUNC:IMP:A AUTO
+:FUNC:IMP:A?
+@repeat 20 :FETC?
+:FETC:INT?
+:FUNC:IMP:A L
+@sleep 0.6
+:FETC:INT?
+
+# ---- range subcommands ----
+:FUNC:IMP:RANG:AUTO ON
+:FUNC:IMP:RANG:MAX?
+:FUNC:IMP:RANG:MIN?
+:FUNC:IMP:RANG:UP?
+:FUNC:IMP:RANG:DOWN?
+:FUNC:IMP:RANG:VAL?
+:FUNC:IMP:RANG:NUM?
+:FUNC:IMP:RANG:IND?
+:FUNC:IMP:RANG:SET?
+:FUNC:IMP:RANG:AUTO?
+
+# ---- output resistance subcommands ----
+:OUTP:IMP?
+:OUTP:RESI?
+:OUTP:Z?
+:OUTP:OHM?
+:OUTP:SET?
+:OUTP:MODE?
+
+# ---- list sweep ----
+:LIST:STAT ON
+:LIST:STAT?
+:LIST:PARA 0?
+:LIST:PARA 1?
+:LIST:PARAMETER 0?
+:LIST:POIN?
+:LIST:COUN?
+:LIST:STAT OFF
+:LIST:STAT?
+
+# ---- trigger ----
+:SYST:SOUR?
+:SYST:SOUR MAN
+:SYST:SOUR?
+*TRG
+:FETC?
+*STB?
+:SYST:SOUR INT
+:SYST:SOUR?
+
+# ---- misc ----
+:FUNC:COM OFF
+:FETC:INT?
+:DISP:PAGE MEAS
+:APER SLOW
+:VOLT:LEV 1000
+:FREQ:CW 1000
+:BIAS:VOLT:LEV 0
+:COMP:STAT?
+:FUNC:IMP:A?
+:FUNC:IMP:B?
+:FUNC:IMP:EQU?
+:FUNC:IMP:RANG:AUTO?

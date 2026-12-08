@@ -1,0 +1,21 @@
+# Configuration-only bundle: mounts the ET4510 LCR MCP server (crates/lcr-mcp)
+# as a stdio MCP connection named `lcr`.
+#
+# The meter's USB port lives on 192.168.10.68:/dev/ttyACM0 and is owned by the
+# `lcr-gui` dashboard running there (port 4580). One process must own the serial
+# port, so the MCP server relays single SCPI round-trips over HTTP to that
+# dashboard. Other options:
+#   args: ['--transport', 'serial:/dev/ttyACM0']   # on the machine with the cable
+#   args: ['--transport', 'ssh://bzbk007@192.168.10.68']  # if no dashboard runs
+#   args: ['--transport', 'sim:']                  # demo without hardware
+- insert:
+    - id: et4510-lcr-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: lcr
+        transport: stdio
+        command: /home/bzbk007/.local/bin/lcr-mcp
+        args:
+          - '--transport'
+          - 'http://192.168.10.68:4580'
+        failOnStartupError: false

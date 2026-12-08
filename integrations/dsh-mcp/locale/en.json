@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "ET4510 LCR meter (MCP)",
+    "description": "Connects the East Tester ET4510 LCR meter to the agent: lcr_read, lcr_status, lcr_configure, lcr_sweep, comparator, list sweep and raw SCPI.",
+    "detail": "docs/DETAIL.md"
+  }
+}

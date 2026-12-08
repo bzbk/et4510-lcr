@@ -1,0 +1,32 @@
+# Test whether :SYST:REM unlocks extra commands, and probe set-command formats.
+*IDN?
+:STB?
+:SYST:REM
+@sleep 0.5
+:STB?
+:DISP:PAGE?
+:FUNC?
+:FUNC:IMP?
+:PARA?
+:PARAM?
+:RANGE?
+:RANG?
+:SPEED?
+:MEAS?
+:FETC?
+:SYST:LOC
+@sleep 0.3
+:STB?
+:FREQ 1000
+:FREQ?
+:VOLT 1000
+:VOLT?
+:VOLT:LEV 500
+:VOLT:LEV?
+:VOLT:LEV 1000
+:APER SLOW
+:APER?
+:APER MED
+:APER?
+:APER SLOW
+:APER?

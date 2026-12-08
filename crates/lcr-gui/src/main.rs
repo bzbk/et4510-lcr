@@ -1,0 +1,208 @@
+//! `lcr-gui` — local web dashboard for the East Tester ET4510 LCR meter.
+//!
+//! Serves a single-page instrument panel plus a small JSON API on top of the
+//! same device actor the MCP server uses.
+//!
+//! ```sh
+//! lcr-gui --transport 'ssh://bzbk007@192.168.10.68' --port 4580
+//! lcr-gui --transport sim: --port 4580     # demo mode, no hardware
+//! ```
+
+mod api;
+mod web;
+
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
+
+use clap::Parser;
+use et4510::{DeviceService, Et4510, ServiceOptions};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "lcr-gui",
+    version,
+    about = "Web dashboard for the East Tester ET4510 LCR meter"
+)]
+struct Args {
+    /// Transport to the instrument: serial:/dev/ttyACM0, tcp://host:port,
+    /// ssh://user@host[/dev/ttyACM0] or sim:.
+    #[arg(
+        long,
+        short = 't',
+        env = "LCR_TRANSPORT",
+        default_value = "serial:/dev/ttyACM0"
+    )]
+    transport: String,
+
+    /// Address to listen on (use 0.0.0.0 to reach it from the LAN).
+    #[arg(long, default_value = "0.0.0.0")]
+    bind: String,
+
+    /// TCP port of the dashboard.
+    #[arg(long, short = 'p', default_value_t = 4580)]
+    port: u16,
+
+    /// Background acquisition interval, in milliseconds.
+    #[arg(long, default_value_t = 120)]
+    poll_ms: u64,
+
+    /// Full instrument-state refresh interval, in milliseconds.
+    #[arg(long, default_value_t = 3000)]
+    status_ms: u64,
+
+    /// Server reply timeout per SCPI command, in milliseconds.
+    #[arg(long, default_value_t = 1500)]
+    timeout_ms: u64,
+
+    /// Refuse all state-changing requests.
+    #[arg(long, default_value_t = false)]
+    read_only: bool,
+
+    /// Open the dashboard in the default browser once it is listening.
+    #[arg(long, default_value_t = false)]
+    open: bool,
+}
+
+#[tokio::main]
+async fn main() {
+    let args = Args::parse();
+    init_tracing();
+    let version: &'static str = env!("CARGO_PKG_VERSION");
+
+    let transport = args.transport.clone();
+    let timeout = Duration::from_millis(args.timeout_ms);
+    let mut device = None;
+    let mut last_error = String::new();
+    for attempt in 1..=3 {
+        let spec = transport.clone();
+        match tokio::task::spawn_blocking(move || {
+            let mut device = Et4510::open(&spec)?;
+            device.set_timeout(timeout);
+            device.prepare()?;
+            Ok::<Et4510, et4510::Error>(device)
+        })
+        .await
+        {
+            Ok(Ok(opened)) => {
+                device = Some(opened);
+                break;
+            }
+            Ok(Err(e)) => {
+                last_error = e.to_string();
+                tracing::warn!(attempt, error = %last_error, "could not open instrument");
+            }
+            Err(e) => {
+                last_error = e.to_string();
+                tracing::warn!(attempt, error = %last_error, "device task failed");
+            }
+        }
+        if attempt < 3 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    }
+    let Some(device) = device else {
+        eprintln!(
+            "lcr-gui: cannot open instrument {transport}: {last_error}\n\
+             hint: pass --transport sim: for a demo, or check the USB cable / SSH key."
+        );
+        std::process::exit(2);
+    };
+
+    let info = device
+        .clone_info()
+        .unwrap_or_else(|| "ET4510 (unknown identity)".to_string());
+    let service = DeviceService::start(
+        device,
+        ServiceOptions {
+            poll_interval: Duration::from_millis(args.poll_ms.max(20)),
+            status_interval: Duration::from_millis(args.status_ms.max(500)),
+            ..Default::default()
+        },
+    );
+    let handle = service.handle();
+
+    let state = api::AppState {
+        handle: handle.clone(),
+        version,
+        sweep_busy: Arc::new(AtomicBool::new(false)),
+        read_only: args.read_only,
+    };
+
+    let app = api::router(state);
+    let bind_ip: IpAddr = args.bind.parse().unwrap_or(IpAddr::from([0, 0, 0, 0]));
+    let addr = SocketAddr::new(bind_ip, args.port);
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(listener) => listener,
+        Err(e) => {
+            eprintln!("lcr-gui: cannot bind {addr}: {e}");
+            std::process::exit(1);
+        }
+    };
+    let local = listener.local_addr().unwrap_or(addr);
+
+    println!("lcr-gui {version} — {info}");
+    println!("  listening on http://{}", local);
+    for url in lan_urls(local.port()) {
+        println!("  reachable at  {url}");
+    }
+    if args.read_only {
+        println!("  read-only mode: state-changing requests will be rejected");
+    }
+    println!("  press Ctrl-C to stop");
+
+    if args.open {
+        let _ = std::process::Command::new("xdg-open")
+            .arg(format!("http://127.0.0.1:{}", local.port()))
+            .spawn();
+    }
+
+    let shutdown = async {
+        let _ = tokio::signal::ctrl_c().await;
+        println!("\nlcr-gui: shutting down");
+    };
+
+    if let Err(e) = axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown)
+        .await
+    {
+        eprintln!("lcr-gui: server error: {e}");
+    }
+    drop(service);
+}
+
+fn init_tracing() {
+    use tracing_subscriber::EnvFilter;
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn"));
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .try_init();
+}
+
+/// Best-effort list of LAN URLs the dashboard is reachable at.
+fn lan_urls(port: u16) -> Vec<String> {
+    let mut urls = Vec::new();
+    if let Ok(output) = std::process::Command::new("ip")
+        .args(["-o", "addr", "show", "scope", "global"])
+        .output()
+    {
+        for line in String::from_utf8_lossy(&output.stdout).lines() {
+            let mut fields = line.split_whitespace();
+            let _index = fields.next();
+            let _device = fields.next();
+            while let Some(field) = fields.next() {
+                if field == "inet" {
+                    if let Some(cidr) = fields.next() {
+                        if let Some(address) = cidr.split('/').next() {
+                            urls.push(format!("http://{address}:{port}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    urls
+}

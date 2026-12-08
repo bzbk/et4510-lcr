@@ -1,0 +1,96 @@
+# Verify official ET44/45 SCPI command set against real firmware.
+# Format: query state -> change -> verify -> restore.
+*IDN?
+*STB?
+:SYST:VERS?
+:FETC?
+
+# --- APERture ---
+:APER?
+:APER FAST
+:APER?
+:APER MED
+:APER?
+:APER SLOW
+:APER?
+
+# --- OUTPut:RESistance ---
+:OUTP:RES?
+:FUNC:IMP:A?
+:VOLT:LEV?
+:FREQ:CW?
+:BIAS:VOLT:LEV?
+
+# --- VOLTage ---
+:VOLT:LEV 500
+:VOLT:LEV?
+:VOLT:LEV 1000
+:VOLT:LEV?
+
+# --- FREQuency ---
+:FREQ:CW 2000
+:FREQ:CW?
+:FREQ:CW 100
+:FREQ:CW?
+:FREQ:CW 100000
+:FREQ:CW?
+:FREQ:CW 1000
+:FREQ:CW?
+
+# --- BIAS ---
+:BIAS:VOLT:LEV 100
+:BIAS:VOLT:LEV?
+:BIAS:VOLT:LEV 0
+:BIAS:VOLT:LEV?
+
+# --- FUNCtion ---
+:FUNC:DEV:MODE?
+:FUNC:IMP:A?
+:FUNC:IMP:B?
+:FUNC:IMP:EQU?
+:FUNC:IMP:RANG:AUTO?
+:FUNC:COM?
+:FUNC:COMV?
+
+# --- DISPlay ---
+:DISP:PAGE?
+:DISP:PAGE COMPset
+:DISP:PAGE?
+:DISP:PAGE SYST
+:DISP:PAGE?
+:DISP:PAGE MEAS
+:DISP:PAGE?
+
+# --- COMParator ---
+:COMP:STAT?
+:COMP:STAT ON
+:COMP:STAT?
+:COMP:TOL:BIN?
+:COMP:TOL:NOM?
+:COMP:TOL:RANG:1L?
+:COMP:TOL:RANG:1H?
+:COMP:TOL:RANG:2L?
+:COMP:TOL:RANG:2H?
+:COMP:TOL:RANG:3L?
+:COMP:TOL:RANG:3H?
+
+# --- LIST ---
+:LIST:STAT?
+:LIST:MODE?
+:LIST:PARA 0?
+:LIST:PARA 1?
+
+# --- SYSTem ---
+:SYST:BEEP:STAT?
+:SYST:BEEP:PASS?
+:SYST:BEEP:FAIL?
+:SYST:STAR?
+:SYST:SOUR?
+:SYST:BEEP
+:SYST:REM
+:SYST:LOC
+
+# --- undocumented extras seen earlier ---
+:FETC:INT?
+:FETC:IMP?
+:SYST:START?

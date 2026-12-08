@@ -1,0 +1,25 @@
+# systemd user unit for the ET4510 LCR dashboard.
+#
+#   install -m755 lcr-gui ~/.local/bin/lcr-gui          # or use target/release
+#   cp deploy/lcr-gui.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now lcr-gui.service
+#   curl -s http://127.0.0.1:4580/api/v1/health
+#
+# On the machine that owns the USB cable use `--transport serial:/dev/ttyACM0`
+# (as below); elsewhere point it at the dashboard's SSE/API with
+# `--transport serial:...` on a ser2net bridge, or run lcr-mcp instead.
+[Unit]
+Description=ET4510 LCR meter web dashboard
+Documentation=https://github.com/bzbk/et4510-lcr
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/lcr-gui --transport serial:/dev/ttyACM0 --port 4580 --bind 0.0.0.0
+Restart=always
+RestartSec=3
+Environment=RUST_LOG=warn
+
+[Install]
+WantedBy=default.target

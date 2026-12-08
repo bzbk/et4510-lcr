@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220">
+  <rect width="640" height="220" fill="#10171d"/>
+  <rect x="24" y="30" width="300" height="160" rx="10" fill="#172129" stroke="#2ec5b6" stroke-width="2"/>
+  <text x="44" y="62" font-family="monospace" font-size="15" fill="#8fa3ad">East Tester ET4510 LCR Meter</text>
+  <text x="44" y="120" font-family="monospace" font-size="40" fill="#2ec5b6">Ls 143.53 kH</text>
+  <text x="44" y="158" font-family="monospace" font-size="24" fill="#f4b942">Q 1.0438 · 1 kHz · 1.0 V</text>
+  <path d="M360 60h250M360 100h250M360 140h250" stroke="#243440" stroke-width="2"/>
+  <path d="M370 150c20-60 40-60 60 0s40 60 60 0 40-60 60 0 40 60 60 0" fill="none" stroke="#2ec5b6" stroke-width="3"/>
+  <text x="360" y="185" font-family="monospace" font-size="14" fill="#8fa3ad">agent ⇄ MCP lcr_* tools ⇄ USB CDC /dev/ttyACM0</text>
+</svg>

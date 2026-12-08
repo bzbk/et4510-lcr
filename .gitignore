@@ -1,0 +1,11 @@
+target/
+**/*.rs.bk
+.DS_Store
+/deploy/*.local
+*.log
+.tmp/
+
+# vendor manuals stay local (copyrighted PDFs); sources are documented in docs/PROTOCOL.md
+docs/manuals/
+# third-party driver/firmware excerpts kept as research evidence, not redistributed
+docs/research/evidence/

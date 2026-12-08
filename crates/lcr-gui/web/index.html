@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="East Tester ET4510 LCR 数字电桥 Web 控制台：实时读数、扫频、比较器、列表扫描与 SCPI 控制台。">
+<title>ET4510 · LCR 电桥控制台</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <symbol id="i-measure" viewBox="0 0 24 24"><path d="M2 12h3.5l2.2-6 3.4 12 2.6-7.5 1.7 4.5H22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sweep" viewBox="0 0 24 24"><path d="M4 4v16h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M6.5 16.5l3.4-4.6 3 2.3 4.6-6.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-setup" viewBox="0 0 24 24"><path d="M4 7h8M16 7h4M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="14" cy="7" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8.5" cy="17" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-comp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-system" viewBox="0 0 24 24"><rect x="2.6" y="4" width="18.8" height="16" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.6 9.2l3.4 2.8-3.4 2.8M12.8 15.2h4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.6 6.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 4.5V11h-6.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17.5v1.2A1.8 1.8 0 0 0 5.8 20.5h12.4a1.8 1.8 0 0 0 1.8-1.8v-1.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.8l11.5 7.2-11.5 7.2z" fill="currentColor"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.5L4.8 13.8h5.6l-1.6 7.7 9.3-11.9h-5.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-clear" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.6h5V7M6.8 7l1 12.2a1.8 1.8 0 0 0 1.8 1.6h4.8a1.8 1.8 0 0 0 1.8-1.6L17.2 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<a class="skip-link" href="#viewWrap">跳到主内容</a>
+
+<div class="app-shell">
+  <aside class="sidebar" aria-label="侧边栏">
+    <div class="brand">
+      <img class="brand-logo" src="icon.svg" alt="" width="40" height="40">
+      <div class="brand-text"><strong>ET4510</strong><span>LCR 数字电桥</span></div>
+    </div>
+
+    <nav class="nav" aria-label="主导航">
+      <a class="nav-item" href="#measure" data-nav="measure">
+        <svg class="ico" aria-hidden="true"><use href="#i-measure"/></svg><span>测量</span>
+      </a>
+      <a class="nav-item" href="#sweep" data-nav="sweep">
+        <svg class="ico" aria-hidden="true"><use href="#i-sweep"/></svg><span>扫频</span>
+      </a>
+      <a class="nav-item" href="#setup" data-nav="setup">
+        <svg class="ico" aria-hidden="true"><use href="#i-setup"/></svg><span>设置</span>
+      </a>
+      <a class="nav-item" href="#comparator" data-nav="comparator">
+        <svg class="ico" aria-hidden="true"><use href="#i-comp"/></svg><span>比较器</span>
+      </a>
+      <a class="nav-item" href="#list" data-nav="list">
+        <svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>列表扫描</span>
+      </a>
+      <a class="nav-item" href="#system" data-nav="system">
+        <svg class="ico" aria-hidden="true"><use href="#i-system"/></svg><span>系统控制台</span>
+      </a>
+    </nav>
+
+    <div class="side-foot">
+      <div class="link-state">
+        <span class="dot" id="sideDot" data-state="connecting"></span>
+        <div class="link-copy">
+          <span class="link-title" id="sideLinkText">连接中…</span>
+          <span class="link-sub" id="sideLinkSub">—</span>
+        </div>
+        <button class="icon-btn" id="reconnectBtn" type="button" title="重新连接" aria-label="重新连接">
+          <svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="tb-left">
+        <div class="conn-pill" id="connPill" data-state="connecting">
+          <span class="conn-dot" id="connDot"></span>
+          <span class="conn-text" id="connText">连接中…</span>
+        </div>
+        <div class="tb-field">
+          <span class="tb-key">型号 MODEL</span>
+          <span class="tb-val tb-model" id="deviceId">ET4510</span>
+        </div>
+        <div class="tb-field">
+          <span class="tb-key">固件 FW</span>
+          <span class="tb-val" id="fwMeta">—</span>
+        </div>
+        <div class="tb-field">
+          <span class="tb-key">序列号 S/N</span>
+          <span class="tb-val" id="snMeta">—</span>
+        </div>
+        <div class="tb-field tb-field-wide">
+          <span class="tb-key">传输 LINK</span>
+          <span class="tb-val tb-transport" id="transportMeta">—</span>
+        </div>
+      </div>
+      <div class="tb-right">
+        <div class="tb-field tb-field-num">
+          <span class="tb-key">刷新率 RATE</span>
+          <span class="tb-val" id="ratePill">— Hz</span>
+        </div>
+        <div class="tb-field tb-field-num">
+          <span class="tb-key">控制 MODE</span>
+          <span class="tb-val" id="remotePill" data-remote="0">本地</span>
+        </div>
+        <span class="mock-pill" id="mockPill" hidden>SIM</span>
+      </div>
+    </header>
+
+    <div class="offline-banner" id="offlineBanner" hidden>与后端连接中断，正在自动重试…&nbsp;当前显示为最后已知数据。</div>
+    <div class="mock-banner" id="mockBanner" hidden>
+      <span class="mock-banner-led" aria-hidden="true"></span>
+      <span class="mock-banner-text">OFFLINE SIMULATOR&nbsp;·&nbsp;模拟数据由前端生成，不会发出网络请求</span>
+      <button class="mock-banner-close" id="mockBannerClose" type="button" aria-label="关闭提示">×</button>
+    </div>
+
+    <main class="view" id="viewWrap" tabindex="-1">
+      <!-- ============================ 测量 ============================ -->
+      <section class="page" id="page-measure" data-view="measure" aria-labelledby="h-measure">
+        <div class="page-head">
+          <div>
+            <h1 id="h-measure">测量</h1>
+            <p class="page-sub">实时读数 · 60 秒趋势 · 快捷控制</p>
+          </div>
+          <div class="page-head-meta">
+            <span class="chip" id="readingModeChip">NORMAL</span>
+            <span class="chip ghost" id="readingTimeChip">—</span>
+          </div>
+        </div>
+
+        <div class="measure-grid">
+          <div class="measure-left">
+            <article class="card reading-card">
+              <div class="card-head">
+                <h2>实时读数</h2>
+                <div class="pill-row">
+                  <span class="chip ghost" id="compChip">比较器 关</span>
+                  <span class="chip ghost" id="triggerChip">INT 触发</span>
+                </div>
+              </div>
+              <div class="reading-body">
+                <div class="big-reading" id="bigReading">
+                  <div class="br-param"><span class="br-param-label" id="primaryLabel">Ls</span><span class="br-param-note">主参数</span></div>
+                  <div class="br-row">
+                    <span class="br-number" id="primaryNumber">--</span>
+                    <span class="br-prefix" id="primaryPrefix"></span>
+                    <span class="br-unit" id="primaryUnit">H</span>
+                  </div>
+                  <div class="br-foot" id="primaryFoot">等待设备数据…</div>
+                </div>
+                <div class="secondary-reading">
+                  <div class="br-param"><span class="br-param-label" id="secondaryLabel">Q</span><span class="br-param-note">次参数</span></div>
+                  <div class="br-row">
+                    <span class="br-number secondary" id="secondaryNumber">--</span>
+                    <span class="br-prefix" id="secondaryPrefix"></span>
+                    <span class="br-unit" id="secondaryUnit"></span>
+                  </div>
+                  <div class="br-foot" id="secondaryFoot">&nbsp;</div>
+                </div>
+              </div>
+              <div class="reading-strip">
+                <span class="strip-label">设备格式化</span>
+                <code id="readingFmt">—</code>
+              </div>
+            </article>
+
+            <article class="card trend-card">
+              <div class="card-head">
+                <h2>趋势 <span class="card-sub">最近 60 秒</span></h2>
+                <div class="legend">
+                  <span class="legend-item"><i class="legend-dot primary"></i><span id="trendPrimaryLegend">主参数</span></span>
+                  <span class="legend-item"><i class="legend-dot secondary"></i><span id="trendSecondaryLegend">次参数</span></span>
+                </div>
+              </div>
+              <div class="chart-wrap trend-wrap" id="trendWrap">
+                <canvas id="trendCanvas" aria-label="主参数与次参数实时趋势图"></canvas>
+                <div class="chart-empty" id="trendEmpty">等待读数…</div>
+                <div class="trend-stats" id="trendStats"></div>
+              </div>
+            </article>
+          </div>
+
+          <div class="measure-right">
+            <article class="card quick-card">
+              <div class="card-head">
+                <h2>快捷控制</h2>
+                <a class="link-btn" href="#setup">详细设置 →</a>
+              </div>
+
+              <div class="qc-group">
+                <div class="qc-label">功能 <span class="qc-value" id="qcMainValue">L</span></div>
+                <div class="seg seg-wrap" id="qcMainParams" role="group" aria-label="主参数">
+                  <button type="button" data-main-param="AUTO">AUTO</button>
+                  <button type="button" data-main-param="R">R</button>
+                  <button type="button" data-main-param="C">C</button>
+                  <button type="button" data-main-param="L">L</button>
+                  <button type="button" data-main-param="Z">Z</button>
+                </div>
+                <div class="qc-subrow">
+                  <span class="qc-sublabel">等效</span>
+                  <div class="seg seg-mini" id="qcEquivalent" role="group" aria-label="等效模型">
+                    <button type="button" data-equivalent="SER">串联 SER</button>
+                    <button type="button" data-equivalent="PAR">并联 PAR</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="qc-group">
+                <div class="qc-label">次参数 <span class="qc-value" id="qcSecondaryValue">Q</span></div>
+                <div class="seg seg-wrap" id="qcSecondary" role="group" aria-label="次参数">
+                  <button type="button" data-secondary="X">X</button>
+                  <button type="button" data-secondary="D">D</button>
+                  <button type="button" data-secondary="Q">Q</button>
+                  <button type="button" data-secondary="THR">θ</button>
+                  <button type="button" data-secondary="ESR">ESR</button>
+                </div>
+              </div>
+
+              <div class="qc-group">
+                <div class="qc-label">频率 <span class="qc-value" id="qcFreq">1.000 kHz</span></div>
+                <div class="preset-row" id="qcFreqPresets">
+                  <button type="button" data-freq-preset="100">100</button>
+                  <button type="button" data-freq-preset="120">120</button>
+                  <button type="button" data-freq-preset="200">200</button>
+                  <button type="button" data-freq-preset="400">400</button>
+                  <button type="button" data-freq-preset="800">800</button>
+                  <button type="button" data-freq-preset="1000">1k</button>
+                  <button type="button" data-freq-preset="2000">2k</button>
+                  <button type="button" data-freq-preset="4000">4k</button>
+                  <button type="button" data-freq-preset="8000">8k</button>
+                  <button type="button" data-freq-preset="10000">10k</button>
+                  <button type="button" data-freq-preset="20000">20k</button>
+                  <button type="button" data-freq-preset="40000">40k</button>
+                  <button type="button" data-freq-preset="50000">50k</button>
+                  <button type="button" data-freq-preset="80000">80k</button>
+                  <button type="button" data-freq-preset="100000">100k</button>
+                </div>
+                <div class="inline-field">
+                  <input id="qFreqInput" type="number" inputmode="numeric" min="10" max="100000" step="1" placeholder="自定义" aria-label="自定义频率（Hz）">
+                  <span class="unit-tag">Hz</span>
+                  <button class="btn btn-sm" id="qFreqApply" type="button">应用</button>
+                </div>
+                <p class="field-error" id="qFreqErr" hidden></p>
+              </div>
+
+              <div class="qc-group">
+                <div class="qc-label">电平 <span class="qc-value" id="qcLevel">1000 mV</span></div>
+                <div class="preset-row" id="qcLevelPresets">
+                  <button type="button" data-level-preset="100">100</button>
+                  <button type="button" data-level-preset="300">300</button>
+                  <button type="button" data-level-preset="600">600</button>
+                  <button type="button" data-level-preset="1000">1000</button>
+                  <button type="button" data-level-preset="1500">1500</button>
+                  <button type="button" data-level-preset="2000">2000</button>
+                </div>
+                <div class="inline-field">
+                  <input id="qLevelInput" type="number" inputmode="numeric" min="10" max="2000" step="1" placeholder="自定义" aria-label="自定义电平（mV）">
+                  <span class="unit-tag">mV</span>
+                  <button class="btn btn-sm" id="qLevelApply" type="button">应用</button>
+                </div>
+                <p class="field-error" id="qLevelErr" hidden></p>
+              </div>
+
+              <div class="qc-group">
+                <div class="qc-label">测量速度</div>
+                <div class="seg" id="qcAperture" role="group" aria-label="测量速度">
+                  <button type="button" data-aperture="FAST">快速</button>
+                  <button type="button" data-aperture="MED">中速</button>
+                  <button type="button" data-aperture="SLOW">慢速</button>
+                </div>
+              </div>
+
+              <div class="qc-group qc-toggles">
+                <label class="toggle"><input type="checkbox" id="qRangeAuto"><span class="toggle-track"></span><span class="toggle-text">自动量程</span></label>
+                <label class="toggle"><input type="checkbox" id="qDeviation"><span class="toggle-track"></span><span class="toggle-text">偏差模式</span></label>
+              </div>
+
+              <button class="btn btn-amber btn-block" id="qTrigger" type="button">
+                <svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>手动触发测量
+              </button>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ 扫频 ============================ -->
+      <section class="page" id="page-sweep" data-view="sweep" aria-labelledby="h-sweep" hidden>
+        <div class="page-head">
+          <div>
+            <h1 id="h-sweep">扫频</h1>
+            <p class="page-sub">频率响应测量 · 主/次参数双轴曲线 · CSV 导出</p>
+          </div>
+          <div class="page-head-meta">
+            <span class="chip ghost" id="sweepModeChip">空闲</span>
+          </div>
+        </div>
+
+        <div class="sweep-grid">
+          <aside class="card sweep-form-card">
+            <div class="card-head"><h2>扫频参数</h2></div>
+
+            <div class="preset-row sweep-presets" id="sweepRangePresets">
+              <button type="button" data-sweep-range="audio">音频 20–20k</button>
+              <button type="button" data-sweep-range="full">全频 10–100k</button>
+              <button type="button" data-sweep-range="resonance">谐振 1k–100k</button>
+            </div>
+
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">起始频率</span>
+                <span class="input-unit"><input id="sweepStart" type="number" inputmode="numeric" min="10" max="100000" step="1" value="10"><span class="unit-tag">Hz</span></span>
+                <span class="field-error" id="sweepStartErr" hidden></span>
+              </label>
+              <label class="field">
+                <span class="field-label">终止频率</span>
+                <span class="input-unit"><input id="sweepStop" type="number" inputmode="numeric" min="10" max="100000" step="1" value="100000"><span class="unit-tag">Hz</span></span>
+                <span class="field-error" id="sweepStopErr" hidden></span>
+              </label>
+              <label class="field">
+                <span class="field-label">扫描点数</span>
+                <span class="input-unit"><input id="sweepPoints" type="number" inputmode="numeric" min="2" max="501" step="1" value="41"><span class="unit-tag">点</span></span>
+                <span class="field-error" id="sweepPointsErr" hidden></span>
+              </label>
+              <label class="field">
+                <span class="field-label">每点采样</span>
+                <span class="input-unit"><input id="sweepSamples" type="number" inputmode="numeric" min="1" max="10" step="1" value="3"><span class="unit-tag">次</span></span>
+                <span class="field-error" id="sweepSamplesErr" hidden></span>
+              </label>
+              <label class="field">
+                <span class="field-label">稳定时间</span>
+                <span class="input-unit"><input id="sweepSettle" type="number" inputmode="numeric" min="0" max="2000" step="10" value="80"><span class="unit-tag">ms</span></span>
+                <span class="field-error" id="sweepSettleErr" hidden></span>
+              </label>
+              <div class="field">
+                <span class="field-label">频率轴</span>
+                <div class="seg seg-full" id="sweepLogSeg" role="group" aria-label="频率轴类型">
+                  <button type="button" data-sweep-log="1" class="is-active">对数 log</button>
+                  <button type="button" data-sweep-log="0">线性 lin</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn-primary" id="sweepStartBtn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>开始扫频</button>
+              <button class="btn btn-danger" id="sweepStopBtn" type="button" disabled><svg class="ico" aria-hidden="true"><use href="#i-stop"/></svg>停止</button>
+            </div>
+
+            <div class="progress-block">
+              <div class="progress-head"><span id="sweepStatusText">就绪</span><span id="sweepProgressText">0 / 0</span></div>
+              <div class="progress"><div class="progress-bar" id="sweepProgressBar" style="width:0%"></div></div>
+              <p class="hint" id="sweepHint">预计耗时随点数、采样与稳定时间增加。</p>
+            </div>
+          </aside>
+
+          <div class="sweep-results">
+            <article class="card sweep-chart-card">
+              <div class="card-head">
+                <h2>频率响应</h2>
+                <div class="legend">
+                  <span class="legend-item"><i class="legend-dot primary"></i><span id="sweepPrimaryLegend">主参数</span></span>
+                  <span class="legend-item"><i class="legend-dot secondary"></i><span id="sweepSecondaryLegend">次参数</span></span>
+                </div>
+              </div>
+              <div class="chart-wrap sweep-wrap" id="sweepWrap">
+                <canvas id="sweepChart" aria-label="扫频频率响应曲线"></canvas>
+                <div class="chart-empty" id="sweepChartEmpty">设置参数后点击「开始扫频」</div>
+                <div class="chart-tip" id="sweepTip" hidden></div>
+              </div>
+              <div class="summary-row" id="sweepSummary"></div>
+            </article>
+
+            <article class="card sweep-table-card">
+              <div class="card-head">
+                <h2>数据表 <span class="card-sub" id="sweepTableCount">0 点</span></h2>
+                <button class="btn btn-sm" id="sweepCsvBtn" type="button" disabled>
+                  <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>导出 CSV
+                </button>
+              </div>
+              <div class="table-scroll sweep-table-scroll">
+                <table class="data-table">
+                  <thead><tr><th>#</th><th>频率</th><th>主参数</th><th>次参数</th><th>状态</th></tr></thead>
+                  <tbody id="sweepTableBody"></tbody>
+                </table>
+                <p class="table-empty" id="sweepTableEmpty">暂无数据</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ 设置 ============================ -->
+      <section class="page" id="page-setup" data-view="setup" aria-labelledby="h-setup" hidden>
+        <div class="page-head">
+          <div>
+            <h1 id="h-setup">设置</h1>
+            <p class="page-sub">测量条件与仪器参数</p>
+          </div>
+          <div class="page-head-meta"><span class="chip ghost" id="setupSyncChip">已同步</span></div>
+        </div>
+
+        <div class="page-grid two-col">
+          <article class="card">
+            <div class="card-head"><h2>功能与等效</h2></div>
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">主参数</span>
+                <select id="setupMainParam" class="select">
+                  <option value="AUTO">AUTO · 自动识别</option>
+                  <option value="L">L · 电感</option>
+                  <option value="C">C · 电容</option>
+                  <option value="R">R · 电阻</option>
+                  <option value="Z">Z · 阻抗</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">次参数</span>
+                <select id="setupSecondary" class="select">
+                  <option value="X">X · 电抗</option>
+                  <option value="D">D · 损耗因数</option>
+                  <option value="Q">Q · 品质因数</option>
+                  <option value="THR">θ · 相位角</option>
+                  <option value="ESR">ESR · 等效串联电阻</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">等效模型</span>
+                <select id="setupEquivalent" class="select">
+                  <option value="SER">串联 SER</option>
+                  <option value="PAR">并联 PAR</option>
+                </select>
+              </label>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h2>测量速度与量程</h2></div>
+            <div class="field">
+              <span class="field-label">速度档位</span>
+              <div class="seg seg-full" id="setupAperture" role="group" aria-label="速度档位">
+                <button type="button" data-setup-aperture="FAST">快速 FAST</button>
+                <button type="button" data-setup-aperture="MED">中速 MED</button>
+                <button type="button" data-setup-aperture="SLOW">慢速 SLOW</button>
+              </div>
+            </div>
+            <label class="toggle toggle-row">
+              <input type="checkbox" id="setupRangeAuto"><span class="toggle-track"></span>
+              <span class="toggle-text">自动量程（AUTO）</span>
+            </label>
+            <p class="hint">关闭自动量程后使用当前锁定档位，适合批量测试以减少切换稳定时间。</p>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h2>激励条件</h2><span class="card-sub" id="excitationHint">频率 / 电平 / 偏置</span></div>
+            <div class="field">
+              <span class="field-label">频率 <span class="range-hint" id="limitFreq">10 Hz – 100 kHz</span></span>
+              <div class="inline-field inline-wide">
+                <input id="setupFreq" type="number" inputmode="numeric" min="10" max="100000" step="1">
+                <span class="unit-tag">Hz</span>
+                <button class="btn btn-sm btn-primary" id="applyFreq" type="button">应用</button>
+              </div>
+              <p class="field-error" id="setupFreqErr" hidden></p>
+            </div>
+            <div class="field">
+              <span class="field-label">电平 <span class="range-hint" id="limitLevel">10 mV – 2000 mV</span></span>
+              <div class="inline-field inline-wide">
+                <input id="setupLevel" type="number" inputmode="numeric" min="10" max="2000" step="1">
+                <span class="unit-tag">mV</span>
+                <button class="btn btn-sm btn-primary" id="applyLevel" type="button">应用</button>
+              </div>
+              <p class="field-error" id="setupLevelErr" hidden></p>
+            </div>
+            <div class="field">
+              <span class="field-label">直流偏置 <span class="range-hint" id="limitBias">0 mV – 1500 mV</span></span>
+              <div class="inline-field inline-wide">
+                <input id="setupBias" type="number" inputmode="numeric" min="0" max="1500" step="1">
+                <span class="unit-tag">mV</span>
+                <button class="btn btn-sm btn-primary" id="applyBias" type="button">应用</button>
+              </div>
+              <p class="field-error" id="setupBiasErr" hidden></p>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h2>显示与启动</h2></div>
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">显示页</span>
+                <select id="setupDisplayPage" class="select">
+                  <option value="MEASurement">测量页 MEAS</option>
+                  <option value="COMPset">比较器页 COMP</option>
+                  <option value="SYSTem">系统页 SYSTEM</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">启动模式</span>
+                <select id="setupStartMode" class="select">
+                  <option value="DEFAULT">默认设置 DEFAULT</option>
+                  <option value="LAST">上次设置 LAST</option>
+                </select>
+              </label>
+              <div class="field">
+                <span class="field-label">触发源</span>
+                <div class="seg seg-full" id="setupTrigger" role="group" aria-label="触发源">
+                  <button type="button" data-trigger-source="INT">内部 INT</button>
+                  <button type="button" data-trigger-source="MAN">手动 MAN</button>
+                  <button type="button" data-trigger-source="EXT">外部 EXT</button>
+                </div>
+              </div>
+            </div>
+            <p class="hint">触发源为 MAN/EXT 时读数只在触发后更新；内部触发（INT）为连续测量。</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============================ 比较器 ============================ -->
+      <section class="page" id="page-comparator" data-view="comparator" aria-labelledby="h-comparator" hidden>
+        <div class="page-head">
+          <div>
+            <h1 id="h-comparator">比较器</h1>
+            <p class="page-sub">分选档位与容差设置 · BIN 判定</p>
+          </div>
+          <div class="page-head-meta">
+            <span class="chip" id="compOnChip">比较器 关</span>
+          </div>
+        </div>
+
+        <div class="page-grid two-col">
+          <article class="card">
+            <div class="card-head">
+              <h2>比较器设置</h2>
+              <label class="toggle toggle-sm">
+                <input type="checkbox" id="compSwitch"><span class="toggle-track"></span><span class="toggle-text">启用</span>
+              </label>
+            </div>
+
+            <div class="field">
+              <span class="field-label">标称值 <span class="range-hint">主参数基准值</span></span>
+              <div class="inline-field inline-wide">
+                <input id="compNominal" type="number" inputmode="decimal" step="any" min="0" placeholder="例如 1.0">
+                <span class="unit-tag" id="compNominalUnit">H</span>
+                <button class="btn btn-sm btn-primary" id="applyNominal" type="button">应用</button>
+                <button class="btn btn-sm" id="compUseReading" type="button" title="用当前读数作为标称值">取当前值</button>
+              </div>
+              <p class="field-error" id="compNominalErr" hidden></p>
+            </div>
+
+            <div class="tol-head">
+              <div class="tol-title">容差（%）</div>
+              <p class="hint">留空表示不启用该档；负值为下限，正值为上限。</p>
+            </div>
+            <div class="tol-table">
+              <div class="tol-row tol-row-head"><span>档位</span><span>下限 L</span><span>上限 H</span></div>
+              <div class="tol-row"><span class="tol-bin bin-1">BIN 1</span>
+                <input type="number" inputmode="decimal" step="0.01" min="-99.99" max="99.99" placeholder="—" data-tol="1L" aria-label="第一档下限">
+                <input type="number" inputmode="decimal" step="0.01" min="-99.99" max="99.99" placeholder="—" data-tol="1H" aria-label="第一档上限">
+              </div>
+              <div class="tol-row"><span class="tol-bin bin-2">BIN 2</span>
+                <input type="number" inputmode="decimal" step="0.01" min="-99.99" max="99.99" placeholder="—" data-tol="2L" aria-label="第二档下限">
+                <input type="number" inputmode="decimal" step="0.01" min="-99.99" max="99.99" placeholder="—" data-tol="2H" aria-label="第二档上限">
+              </div>
+              <div class="tol-row"><span class="tol-bin bin-3">BIN 3</span>
+                <input type="number" inputmode="decimal" step="0.01" min="-99.99" max="99.99" placeholder="—" data-tol="3L" aria-label="第三档下限">
+                <input type="number" inputmode="decimal" step="0.01" min="-99.99" max="99.99" placeholder="—" data-tol="3H" aria-label="第三档上限">
+              </div>
+              <div class="tol-row"><span class="tol-bin bin-aux">2ND</span>
+                <input type="number" inputmode="decimal" step="0.01" min="-99.99" max="99.99" placeholder="—" data-tol="2NDL" aria-label="次参数下限">
+                <input type="number" inputmode="decimal" step="0.01" min="-99.99" max="99.99" placeholder="—" data-tol="2NDH" aria-label="次参数上限">
+              </div>
+            </div>
+            <p class="field-error" id="tolErr" hidden></p>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="applyTolerances" type="button">应用容差</button>
+              <span class="hint" id="tolEditHint">修改后需提交</span>
+            </div>
+          </article>
+
+          <div class="stack">
+            <article class="card bin-card">
+              <div class="card-head"><h2>分选结果</h2><span class="chip ghost" id="compModeChip">—</span></div>
+              <div class="bin-result" id="binResult" data-verdict="idle">
+                <div class="bin-value" id="compBinValue">—</div>
+                <div class="bin-verdict" id="compBinVerdict">比较器未开启</div>
+              </div>
+              <div class="bin-legend">
+                <span class="verdict pass">PASS · BIN 1/2/3</span>
+                <span class="verdict aux">AUX · 次参数超差</span>
+                <span class="verdict fail">FAIL · OUT</span>
+              </div>
+              <dl class="kv-list">
+                <div><dt>当前主参数</dt><dd id="compMeasurePrimary">—</dd></div>
+                <div><dt>当前次参数</dt><dd id="compMeasureSecondary">—</dd></div>
+                <div><dt>标称值</dt><dd id="compNominalDisplay">—</dd></div>
+                <div><dt>相对偏差</dt><dd id="compDelta">—</dd></div>
+              </dl>
+            </article>
+
+            <article class="card tip-card">
+              <div class="card-head"><h2>判定规则</h2></div>
+              <ul class="tip-list">
+                <li><strong>BIN 1/2/3：</strong>主参数落入对应档位范围，且次参数通过。</li>
+                <li><strong>BIN AUX：</strong>主参数落入某一档，但次参数超出 2ND 上下限。</li>
+                <li><strong>BIN OUT：</strong>主参数不满足任何档位。</li>
+                <li>容差以标称值为基准，单位与主参数一致（百分数）。</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ 列表扫描 ============================ -->
+      <section class="page" id="page-list" data-view="list" aria-labelledby="h-list" hidden>
+        <div class="page-head">
+          <div>
+            <h1 id="h-list">列表扫描</h1>
+            <p class="page-sub">7 个频点序列 · 上下限判定 · 顺序/步进模式</p>
+          </div>
+          <div class="page-head-meta"><span class="chip" id="listStateChip">未启用</span></div>
+        </div>
+
+        <div class="page-grid list-layout">
+          <article class="card">
+            <div class="card-head">
+              <h2>扫描配置</h2>
+              <div class="head-controls">
+                <label class="toggle toggle-sm">
+                  <input type="checkbox" id="listSwitch"><span class="toggle-track"></span><span class="toggle-text">启用</span>
+                </label>
+                <label class="field-inline">
+                  <span class="field-label">模式</span>
+                  <select id="listMode" class="select select-sm">
+                    <option value="SEQUENCE">顺序 SEQUENCE</option>
+                    <option value="STEP">步进 STEP</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <p class="hint">
+              顺序模式：一次触发完成 1–7 全部频点；步进模式：每次触发只测当前频点。
+              频率留空表示该行禁用（提交时跳过）；上下限留空表示不做比较。
+            </p>
+
+            <div class="table-scroll">
+              <table class="data-table list-table">
+                <thead>
+                  <tr><th class="col-idx">序号</th><th class="col-freq">频率 (Hz)</th><th>下限</th><th>上限</th><th class="col-state">状态</th></tr>
+                </thead>
+                <tbody id="listTableBody"></tbody>
+              </table>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn-primary" id="submitList" type="button">提交列表</button>
+              <button class="btn" id="resetList" type="button">重置为设备值</button>
+              <span class="hint" id="listDirtyHint">已同步</span>
+            </div>
+          </article>
+
+          <aside class="card list-help">
+            <div class="card-head"><h2>说明</h2></div>
+            <ul class="tip-list">
+              <li>列表项目固定为 7 项，序号 0–6。</li>
+              <li>频率为选填：留空表示禁用该行，仅提交已填频率的行。</li>
+              <li>频率范围 10 Hz – 100 kHz；下限 / 上限使用主参数当前显示单位。</li>
+              <li>列表扫描与 AUTO 主参数模式互斥，仪器端会忽略。</li>
+              <li>提交后立即写入设备，无需额外触发。</li>
+            </ul>
+            <div class="mini-stat">
+              <span>已启用行</span><strong id="listEnabledCount">0 / 7</strong>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============================ 系统 / 控制台 ============================ -->
+      <section class="page" id="page-system" data-view="system" aria-labelledby="h-system" hidden>
+        <div class="page-head">
+          <div>
+            <h1 id="h-system">系统 / 控制台</h1>
+            <p class="page-sub">设备信息 · 蜂鸣器 · 本地远程 · 校正 · SCPI</p>
+          </div>
+          <div class="page-head-meta"><span class="chip" id="sysStateChip">—</span></div>
+        </div>
+
+        <div class="page-grid two-col">
+          <article class="card">
+            <div class="card-head"><h2>设备信息</h2><span class="chip ghost" id="devSimulated">真实设备</span></div>
+            <dl class="kv-list kv-grid">
+              <div><dt>制造商</dt><dd id="devManufacturer">—</dd></div>
+              <div><dt>型号</dt><dd id="devModel">—</dd></div>
+              <div><dt>固件</dt><dd id="devFirmware">—</dd></div>
+              <div><dt>硬件</dt><dd id="devHardware">—</dd></div>
+              <div><dt>序列号</dt><dd id="devSerial">—</dd></div>
+              <div><dt>传输方式</dt><dd id="devTransport" class="dd-wrap">—</dd></div>
+              <div><dt>后端版本</dt><dd id="devVersion">—</dd></div>
+              <div><dt>运行时长</dt><dd id="devUptime">—</dd></div>
+            </dl>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h2>连接状态</h2><button class="btn btn-sm" id="sysReconnectBtn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重连</button></div>
+            <dl class="kv-list">
+              <div><dt>后端连接</dt><dd><span class="dot" id="sysConnDot" data-state="connecting"></span><span id="sysConnState">连接中…</span></dd></div>
+              <div><dt>数据流</dt><dd id="sysStreamState">—</dd></div>
+              <div><dt>读数刷新率</dt><dd id="sysReadingRate">—</dd></div>
+              <div><dt>API 前缀</dt><dd><code>/api/v1</code></dd></div>
+            </dl>
+            <p class="hint">读数经 SSE 推送，断开后自动重连；网络异常时自动降级为轮询。</p>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h2>蜂鸣器</h2></div>
+            <label class="toggle toggle-row">
+              <input type="checkbox" id="beepSwitch"><span class="toggle-track"></span><span class="toggle-text">按键提示音</span>
+            </label>
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">PASS 音</span>
+                <select id="beepPass" class="select">
+                  <option value="LON">长音 LON</option>
+                  <option value="SHO">短音 SHO</option>
+                  <option value="OFF">关闭 OFF</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">FAIL 音</span>
+                <select id="beepFail" class="select">
+                  <option value="LON">长音 LON</option>
+                  <option value="SHO">短音 SHO</option>
+                  <option value="OFF">关闭 OFF</option>
+                </select>
+              </label>
+            </div>
+            <button class="btn" id="beepTestBtn" type="button">测试蜂鸣</button>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h2>本地 / 远程</h2><span class="chip ghost" id="remoteStateChip">本地</span></div>
+            <label class="toggle toggle-row">
+              <input type="checkbox" id="remoteSwitch"><span class="toggle-track"></span><span class="toggle-text">远程控制</span>
+            </label>
+            <p class="hint">远程模式下仪器面板按键被锁定；断开控制台前请切回本地。</p>
+            <div class="warn-box" id="remoteWarn" hidden>设备处于远程模式，面板按键不可用。</div>
+          </article>
+
+          <article class="card danger-card">
+            <div class="card-head"><h2>校正</h2><span class="chip warn">高危操作</span></div>
+            <p class="hint">校正耗时可达数秒，执行期间请保持测试夹状态不变（开路 / 短路）。</p>
+            <div class="form-actions">
+              <button class="btn btn-danger" id="corrOpenBtn" type="button">开路校正</button>
+              <button class="btn btn-danger" id="corrShortBtn" type="button">短路校正</button>
+            </div>
+            <p class="hint" id="corrLast">尚未执行校正</p>
+          </article>
+
+          <article class="card">
+            <div class="card-head"><h2>运行参数</h2><a class="link-btn" href="#setup">前往设置 →</a></div>
+            <dl class="kv-list">
+              <div><dt>显示页</dt><dd id="sysDisplayPage">—</dd></div>
+              <div><dt>启动模式</dt><dd id="sysStartMode">—</dd></div>
+              <div><dt>触发源</dt><dd id="sysTriggerSource">—</dd></div>
+              <div><dt>列表扫描</dt><dd id="sysListState">—</dd></div>
+              <div><dt>比较器</dt><dd id="sysComparatorState">—</dd></div>
+              <div><dt>本地 / 远程</dt><dd id="sysRemoteState">—</dd></div>
+            </dl>
+          </article>
+
+          <article class="card console-card">
+            <div class="card-head">
+              <h2>原始 SCPI 控制台</h2>
+              <div class="head-controls">
+                <span class="chip ghost">↑ / ↓ 历史</span>
+                <button class="icon-btn" id="scpiClear" type="button" title="清空输出" aria-label="清空输出"><svg class="ico" aria-hidden="true"><use href="#i-clear"/></svg></button>
+              </div>
+            </div>
+            <div class="scpi-quick" id="scpiQuick"></div>
+            <form class="scpi-form" id="scpiForm" autocomplete="off">
+              <input id="scpiInput" class="scpi-input" type="text" spellcheck="false" placeholder="输入 SCPI 命令，如 *IDN? / APER? / FETC?" aria-label="SCPI 命令">
+              <button class="btn btn-primary" id="scpiSend" type="submit">发送</button>
+            </form>
+            <div class="scpi-output" id="scpiOutput" role="log" aria-live="polite"></div>
+          </article>
+        </div>
+        <footer class="app-footer">ET4510 Web 控制台 · 前端零依赖 · 后端 API <code>/api/v1</code></footer>
+      </section>
+    </main>
+  </div>
+</div>
+
+<nav class="tabbar" aria-label="底部导航">
+  <a class="tab-item" href="#measure" data-nav="measure"><svg class="ico" aria-hidden="true"><use href="#i-measure"/></svg><span>测量</span></a>
+  <a class="tab-item" href="#sweep" data-nav="sweep"><svg class="ico" aria-hidden="true"><use href="#i-sweep"/></svg><span>扫频</span></a>
+  <a class="tab-item" href="#setup" data-nav="setup"><svg class="ico" aria-hidden="true"><use href="#i-setup"/></svg><span>设置</span></a>
+  <a class="tab-item" href="#comparator" data-nav="comparator"><svg class="ico" aria-hidden="true"><use href="#i-comp"/></svg><span>比较器</span></a>
+  <a class="tab-item" href="#list" data-nav="list"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span>列表</span></a>
+  <a class="tab-item" href="#system" data-nav="system"><svg class="ico" aria-hidden="true"><use href="#i-system"/></svg><span>系统</span></a>
+</nav>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<div class="modal-root" id="modalRoot" hidden>
+  <div class="modal-backdrop" data-modal-cancel></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle">确认</h2>
+      <button class="icon-btn" type="button" data-modal-cancel aria-label="关闭"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-actions">
+      <button class="btn" type="button" id="modalCancel" data-modal-cancel>取消</button>
+      <button class="btn btn-danger" type="button" id="modalConfirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="busy-overlay" id="busyOverlay" hidden>
+  <div class="busy-box" role="alertdialog" aria-live="assertive">
+    <div class="spinner spinner-lg" aria-hidden="true"></div>
+    <p id="busyText">正在执行…</p>
+    <p class="hint">请勿关闭页面或断开连接</p>
+  </div>
+</div>
+
+<noscript><p class="noscript">本控制台需要启用 JavaScript。</p></noscript>
+<script src="app.js" defer></script>
+</body>
+</html>
