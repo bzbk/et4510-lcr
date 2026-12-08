@@ -520,6 +520,7 @@ code { font-family: var(--font-mono); font-size: 0.94em; }
 .btn-sm { height: 26px; padding: 0 9px; font-size: 10px; }
 .btn-sm .ico { width: 12px; height: 12px; }
 .btn-block { width: 100%; margin-top: 12px; height: 36px; font-size: 12px; letter-spacing: 0.08em; }
+.card > .btn-block { display: flex; width: auto; }
 
 .icon-btn {
   display: inline-flex;
@@ -1011,6 +1012,28 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
 .mini-stat strong { color: var(--cyan); font-size: 12px; }
 .list-help { position: sticky; top: calc(var(--topbar-h) + 12px); }
 
+/* ------------------------------ 系统页布局 ------------------------------ */
+.system-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.system-device { grid-column: 1; grid-row: 1; }
+.system-conn { grid-column: 2; grid-row: 1; }
+.system-console {
+  grid-column: 1;
+  grid-row: 2 / span 3;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.system-layout > .console-card { grid-column: 1; }
+.system-console .scpi-output { flex: 1; height: auto; min-height: 200px; }
+.system-beeper { grid-column: 2; grid-row: 2; }
+.system-remote { grid-column: 2; grid-row: 3; }
+.system-correction { grid-column: 2; grid-row: 4; }
+
 /* ------------------------------ 比较器 ------------------------------ */
 .bin-result {
   display: flex;
@@ -1345,6 +1368,14 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
   .link-state .dot { display: none; }
   .page-grid.two-col { grid-template-columns: minmax(0, 1fr); }
   .console-card { grid-column: auto; }
+  .system-layout { grid-template-columns: minmax(0, 1fr); }
+  .system-device,
+  .system-conn,
+  .system-console,
+  .system-beeper,
+  .system-remote,
+  .system-correction { grid-column: 1; grid-row: auto; }
+  .system-console { align-self: auto; }
   .trend-wrap { height: 210px; }
   .sweep-wrap { height: 290px; }
   .tb-left .tb-field:nth-child(3) { display: none; }
@@ -1385,8 +1416,8 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
   .view { padding: 12px 10px 20px; }
   .topbar { padding: 0 10px; gap: 8px; }
   .tb-field { padding: 0 8px; }
-  .tb-left .tb-field:nth-child(2),
-  .tb-left .tb-field:nth-child(3) { display: none; }
+  .tb-left .tb-field:nth-child(3),
+  .tb-left .tb-field:nth-child(4) { display: none; }
   .tb-field-num { padding: 0 7px; }
   .tb-key { font-size: 7.5px; }
   .tb-val { font-size: 10.5px; }
@@ -1456,7 +1487,7 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
 body {
   background-color: var(--bg);
   background-image:
-    linear-gradient(180deg, rgba(8, 9, 11, 0.72) 0%, rgba(8, 9, 11, 0.84) 40%, rgba(8, 9, 11, 0.93) 100%),
+    linear-gradient(180deg, rgba(8, 9, 11, 0.58) 0%, rgba(8, 9, 11, 0.76) 40%, rgba(8, 9, 11, 0.90) 100%),
     var(--bg-art);
   background-size: auto, cover;
   background-position: center center, center center;

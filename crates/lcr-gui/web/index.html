@@ -683,8 +683,8 @@
           <div class="page-head-meta"><span class="chip" id="sysStateChip">—</span></div>
         </div>
 
-        <div class="page-grid two-col">
-          <article class="card">
+        <div class="system-layout">
+          <article class="card system-device">
             <div class="card-head"><h2>设备信息</h2><span class="chip ghost" id="devSimulated">真实设备</span></div>
             <dl class="kv-list kv-grid">
               <div><dt>制造商</dt><dd id="devManufacturer">—</dd></div>
@@ -698,7 +698,7 @@
             </dl>
           </article>
 
-          <article class="card">
+          <article class="card system-conn">
             <div class="card-head"><h2>连接状态</h2><button class="btn btn-sm" id="sysReconnectBtn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>重连</button></div>
             <dl class="kv-list">
               <div><dt>后端连接</dt><dd><span class="dot" id="sysConnDot" data-state="connecting"></span><span id="sysConnState">连接中…</span></dd></div>
@@ -709,7 +709,7 @@
             <p class="hint">读数经 SSE 推送，断开后自动重连；网络异常时自动降级为轮询。</p>
           </article>
 
-          <article class="card">
+          <article class="card system-beeper">
             <div class="card-head"><h2>蜂鸣器</h2></div>
             <label class="toggle toggle-row">
               <input type="checkbox" id="beepSwitch"><span class="toggle-track"></span><span class="toggle-text">按键提示音</span>
@@ -735,7 +735,7 @@
             <button class="btn" id="beepTestBtn" type="button">测试蜂鸣</button>
           </article>
 
-          <article class="card">
+          <article class="card system-remote">
             <div class="card-head"><h2>本地 / 远程</h2><span class="chip ghost" id="remoteStateChip">本地</span></div>
             <label class="toggle toggle-row">
               <input type="checkbox" id="remoteSwitch"><span class="toggle-track"></span><span class="toggle-text">远程控制</span>
@@ -744,7 +744,7 @@
             <div class="warn-box" id="remoteWarn" hidden>设备处于远程模式，面板按键不可用。</div>
           </article>
 
-          <article class="card danger-card">
+          <article class="card danger-card system-correction">
             <div class="card-head"><h2>校正</h2><span class="chip warn">高危操作</span></div>
             <p class="hint">校正耗时可达数秒，执行期间请保持测试夹状态不变（开路 / 短路）。</p>
             <div class="form-actions">
@@ -754,19 +754,7 @@
             <p class="hint" id="corrLast">尚未执行校正</p>
           </article>
 
-          <article class="card">
-            <div class="card-head"><h2>运行参数</h2><a class="link-btn" href="#setup">前往设置 →</a></div>
-            <dl class="kv-list">
-              <div><dt>显示页</dt><dd id="sysDisplayPage">—</dd></div>
-              <div><dt>启动模式</dt><dd id="sysStartMode">—</dd></div>
-              <div><dt>触发源</dt><dd id="sysTriggerSource">—</dd></div>
-              <div><dt>列表扫描</dt><dd id="sysListState">—</dd></div>
-              <div><dt>比较器</dt><dd id="sysComparatorState">—</dd></div>
-              <div><dt>本地 / 远程</dt><dd id="sysRemoteState">—</dd></div>
-            </dl>
-          </article>
-
-          <article class="card console-card">
+          <article class="card console-card system-console">
             <div class="card-head">
               <h2>原始 SCPI 控制台</h2>
               <div class="head-controls">

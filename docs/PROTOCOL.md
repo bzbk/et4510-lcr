@@ -48,6 +48,8 @@ HTTP 透传的报文格式：
 
 `hex` 是**完整的原始回复字节**（含行结束符），因此可以无损拿到 GBK 面板串。以 `lcr-gui --read-only` 启动时该端点返回 403。
 
+> 注：各二进制的 `--help` 文本目前仍只列出 4 种链路（未含 `http://`），但 `TransportSpec` 解析器已支持上表全部 5 种写法。
+
 ---
 
 ## 2. 帧格式与应答语义
@@ -209,7 +211,7 @@ HTTP 透传的报文格式：
 
 | 命令 | 类型 | 返回/参数 | 状态 |
 |---|---|---|---|
-| `:CORR:EXEC` | 设置 | 对全频点执行开路/短路校正；执行耗时数秒到十几秒，回复 `exec success` | ⚠️ 未在真机执行（会覆盖校正数据） |
+| `:CORR:EXEC` | 设置 | 对全频点执行开路/短路校正；成功时回复 `exec success`（执行时长未实测，官方只有校正中面板倒数的描述） | ⚠️ 未在真机执行（会覆盖校正数据） |
 
 固件自动判断夹具是开路还是短路（面板显示 `CAL: OPEN n` 或 `CAL: SHORT n` 倒数）。开路和短路各执行一次才算完整校正。
 
@@ -243,7 +245,7 @@ HTTP 透传的报文格式：
 | 次参数 X / ESR | Ω | |
 | 次参数 THR（相位） | 见下方注意 | |
 
-> **注意（待复核）**：本项目开发记录中真机结论为 `:FETC?` 的 `THR` 次参数是**弧度制内部值**，而 `:FETC:INT?` 面板串显示的是角度（度）。但更早的社区资料（`ET44.py`、ET43x 实测）记录相位为"度"。在依赖相位绝对值前，请用标准件复核并确认单位换算。本库的 `:FETC:INT?` 面板解析路径以面板显示为准。
+> **实测结论（真机 V6.00.2522.079）**：设 `:FUNC:IMP:B THR` 后，`:FETC?` 返回 `301225,87.7187`，`:FETC:INT?` 返回 `Ls,301.22kH,θ,87.72deg` —— 两个数值一致，说明 **`:FETC?` 的 THR 次参数单位是度（deg）**，不是弧度。本库据此把 THR 的单位标注为 `°`；若用 `THETA` 作参数名会被固件拒绝（只认 `THR`）。
 >
 > 若只用 `:FETC:INT?`（推荐）：显示串里的单位/角度是仪器的最终显示值，无需自行换算。
 
@@ -286,12 +288,11 @@ HTTP 透传的报文格式：
 
 `<主参数标签>,<主参数文本>,<次参数标签>,<次参数文本>`
 
-示例（GBK 解码后）：
+示例（GBK 解码后，均为真机输出）：
 
 ```text
 Ls,-174.95kH,Q,3.2194
 Ls,-133.98kH,Q,21.326
-Cs,102nF,ESR,0.87Ω
 ```
 
 ### 6.2 Δ（相对/偏差）模式
@@ -434,4 +435,5 @@ DO_MEASURE
 - 官方用户手册（ET44 系列）：<https://www.easttester-cn.com/uploads/ET44-Series-lcr-meter-user-manual-.pdf>
 - 官方 SCPI 协议（11 页，2023 版）：<https://www.easttester-cn.com/uploads/et44et45_scpi-protocol2023.pdf>
 - 更完整的 13 页 SCPI 协议（含 `LIST`/`OUTPut` 章节，社区转载）：`https://github.com/philpagel/ET44.py/blob/main/documents/20230306_ET44_ET45_SCPI_.pdf`
-- 本仓库调研笔记与证据：[`docs/research/manual-notes.md`](research/manual-notes.md)、[`docs/research/evidence/`](research/evidence/README.md)
+- 本仓库调研笔记：[`docs/research/manual-notes.md`](research/manual-notes.md)
+  （原始证据如 ET44.py 源码摘录、固件字符串、厂商上位机字符串在本地 `docs/research/evidence/`，因版权/体积不入库）

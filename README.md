@@ -191,7 +191,7 @@ deploy/                 systemd user unit 与 MCP 配置示例
 docs/PROTOCOL.md        协议权威参考（命令表、返回格式、坑、手册差异）
 docs/ARCHITECTURE.md    架构与 API 说明
 docs/manuals/           官方手册 PDF（本地保留，不入库）
-docs/research/          调研笔记与原始证据（命令集来源、固件字符串等）
+docs/research/          调研笔记（原始证据本地保留、不入库）
 docs/screenshots/       README 截图
 tools/                  早期真机探针脚本（Python，不属于构建）
 ```
@@ -208,7 +208,7 @@ tools/                  早期真机探针脚本（Python，不属于构建）
 
 ## 手册与参考资料
 
-`docs/manuals/` 下的官方手册 PDF **本地保留、不入库**（仓库会在 `.gitignore` 中排除该目录）。需要时从厂商官网下载：
+`docs/manuals/` 下的官方手册 PDF **本地保留、不入库**（已在 `.gitignore` 中排除该目录）。需要时从厂商官网下载：
 
 - ET45 系列用户手册：<https://www.easttester-cn.com/uploads/ET45-series-LCR-Meter-User-Manual-.pdf>
 - ET44 系列用户手册：<https://www.easttester-cn.com/uploads/ET44-Series-lcr-meter-user-manual-.pdf>

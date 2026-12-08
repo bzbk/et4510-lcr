@@ -2262,6 +2262,7 @@
           if (high && document.activeElement !== high) high.value = data.high === null || data.high === undefined ? '' : String(data.high);
         });
       }
+      refreshListRows();
     }
     setText('listStateChip', settings.list_enabled ? '已启用 · ' + (normEnum(settings.list_mode) === 'STEP' ? '步进' : '顺序') : '未启用');
     $('listStateChip').className = 'chip ' + (settings.list_enabled ? '' : 'ghost');

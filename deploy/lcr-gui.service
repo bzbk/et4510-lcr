@@ -1,25 +1,40 @@
-# systemd user unit for the ET4510 LCR dashboard.
+# ET4510 LCR 电桥 Web 面板 —— systemd 用户级 unit 示例
 #
-#   install -m755 lcr-gui ~/.local/bin/lcr-gui          # or use target/release
+# 安装：
+#   mkdir -p ~/.config/systemd/user
 #   cp deploy/lcr-gui.service ~/.config/systemd/user/
 #   systemctl --user daemon-reload
 #   systemctl --user enable --now lcr-gui.service
-#   curl -s http://127.0.0.1:4580/api/v1/health
+#   journalctl --user -u lcr-gui -f
 #
-# On the machine that owns the USB cable use `--transport serial:/dev/ttyACM0`
-# (as below); elsewhere point it at the dashboard's SSE/API with
-# `--transport serial:...` on a ser2net bridge, or run lcr-mcp instead.
+# 说明：
+# - 这是“用户级”服务（--user），随用户登录启动；若要开机即启动且不依赖登录，
+#   可改为系统级 unit 或启用 `loginctl enable-linger <user>`。
+# - 通过 SSH 访问仪器时，systemd 用户服务需要非交互可用的 SSH 密钥
+#   （BatchMode=yes，不接受口令提示）。
+# - ExecStart 里的 transport 请按实际链路修改：
+#     serial:/dev/ttyACM0                     仪器插在本机
+#     ssh://bzbk007@192.168.10.68             仪器在另一台机器（远端需 socat）
+#     http://192.168.10.68:4580              通过另一台已在跑的 lcr-gui 透传
+#     sim:                                    无硬件演示
+# - 端口/监听地址：--port 4580 --bind 0.0.0.0（默认值，可省略）。
+
 [Unit]
 Description=ET4510 LCR meter web dashboard
-Documentation=https://github.com/bzbk/et4510-lcr
-After=network.target
+Documentation=file:%h/Desktop/LCR-MCP/docs/ARCHITECTURE.md
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/lcr-gui --transport serial:/dev/ttyACM0 --port 4580 --bind 0.0.0.0
+WorkingDirectory=%h/Desktop/LCR-MCP
+ExecStart=%h/Desktop/LCR-MCP/target/release/lcr-gui --transport "ssh://bzbk007@192.168.10.68" --port 4580
+Environment=RUST_LOG=info
 Restart=always
 RestartSec=3
-Environment=RUST_LOG=warn
+# 可选加固（不影响正常使用）
+NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=default.target

@@ -1,7 +1,7 @@
 /* ET4510 控制台极简 Service Worker：只缓存应用外壳，绝不缓存 /api/ 数据。 */
 'use strict';
 
-const CACHE_NAME = 'et4510-gui-v1';
+const CACHE_NAME = 'et4510-gui-v2';
 const APP_SHELL = ['./', './app.css', './app.js', './icon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
