@@ -53,12 +53,14 @@ struct Args {
     #[arg(long, default_value_t = false)]
     read_only: bool,
 
-    /// How often the background acquisition polls the meter, in milliseconds.
-    #[arg(long, default_value_t = 100)]
-    poll_ms: u64,
+    /// Background acquisition rate, in Hz (0.5–50). The MCP tools perform thei
+    /// own reads, so a low rate is enough to keep lcr_identify counters fresh
+    /// and leaves the serial link to the dashboard.
+    #[arg(long, default_value_t = 2.0)]
+    rate_hz: f64,
 
     /// How often the full instrument state is refreshed, in milliseconds.
-    #[arg(long, default_value_t = 3000)]
+    #[arg(long, default_value_t = 15000)]
     status_ms: u64,
 
     /// Connection attempts before giving up at startup.
@@ -109,9 +111,12 @@ async fn main() {
     let service = DeviceService::start(
         device,
         ServiceOptions {
-            poll_interval: Duration::from_millis(args.poll_ms.max(20)),
             status_interval: Duration::from_millis(args.status_ms.max(250)),
-            ..Default::default()
+            ..ServiceOptions::from_rate_hz(
+                args.rate_hz,
+                Duration::from_millis(args.status_ms.max(250)),
+                5,
+            )
         },
     );
     let handle = service.handle();

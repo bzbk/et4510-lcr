@@ -2354,11 +2354,28 @@
 
   function updateRateUI() {
     const now = Date.now();
-    store.readingTimes = store.readingTimes.filter((t) => now - t <= 2000);
-    const rate = store.readingTimes.length / 2;
-    const rateText = store.conn === 'online' && store.reading ? rate.toFixed(1) : '—';
-    setText('ratePill', rateText === '—' ? '— Hz' : rateText + ' Hz');
-    setText('sysReadingRate', rateText === '—' ? '—' : rateText + ' 次/秒');
+    store.readingTimes = store.readingTimes.filter((t) => now - t <= 5000);
+    const samples = store.readingTimes.length;
+    const measured = samples > 1
+      ? (samples - 1) / Math.max((now - store.readingTimes[0]) / 1000, 0.001)
+      : 0;
+    // 后端以固定节奏（默认 10 Hz）推送，这里显示目标值，实测值放在提示与系统页里。
+    const target = Number(store.health && store.health.rate_target_hz) || 0;
+    const online = store.conn === 'online' && !!store.reading;
+    const shown = online ? (target > 0 ? target : measured) : 0;
+    setText('ratePill', shown > 0 ? shown.toFixed(1) + ' Hz' : '— Hz');
+    const pill = $('ratePill');
+    if (pill) {
+      pill.title = online
+        ? `固定目标 ${target > 0 ? target.toFixed(1) : '—'} Hz · 实测 ${measured > 0 ? measured.toFixed(1) : '—'} Hz`
+        : '未连接';
+    }
+    setText(
+      'sysReadingRate',
+      online
+        ? `${target > 0 ? target.toFixed(1) : '—'} 次/秒（固定）· 实测 ${measured > 0 ? measured.toFixed(1) : '—'}`
+        : '—'
+    );
   }
 
   function updateUptime() {

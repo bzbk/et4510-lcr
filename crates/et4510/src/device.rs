@@ -598,20 +598,18 @@ impl Et4510 {
             s.max_min_avg_value = self.max_min_avg_value().ok().flatten();
         }
 
-        let toggled_list = !s.list_enabled;
-        if toggled_list {
-            // Querying sequence points needs the list engine running; turn it
-            // on just long enough to read the table, then restore.
-            if self.set_list_enabled(true).is_ok() {
-                // measured below
-            }
-        }
+        // Reading the sequence table requires the list engine to be running, so
+        // only query it when the user already enabled it. Toggling it here would
+        // mutate the instrument on every status refresh.
         let mut list = Vec::with_capacity(limits::LIST_POINTS);
-        for i in 0..limits::LIST_POINTS as u8 {
-            list.push(self.list_point(i).unwrap_or_else(|_| ListPoint::empty(i)));
-        }
-        if toggled_list {
-            let _ = self.set_list_enabled(false);
+        if s.list_enabled {
+            for i in 0..limits::LIST_POINTS as u8 {
+                list.push(self.list_point(i).unwrap_or_else(|_| ListPoint::empty(i)));
+            }
+        } else {
+            for i in 0..limits::LIST_POINTS as u8 {
+                list.push(ListPoint::empty(i));
+            }
         }
 
         let mut comparator = ComparatorState {

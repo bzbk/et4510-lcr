@@ -26,8 +26,8 @@
 │ 设备 actor（单线程，名字 et4510-actor）                            │
 │   DeviceService::start(device, options) → 循环：                    │
 │     1) 非阻塞收任务（设置/读数/扫描/校正）                          │
-│     2) 每 status_interval 刷新全量状态                             │
-│     3) 每 poll_interval 读一次 (:FETC? + :FETC:INT?)               │
+│     2) 每 status_interval 刷新全量状态（排在采样之后，不挤占节奏）  │
+│     3) 按固定节拍（默认 10 Hz，绝对时间调度）读 :FETC? + :FETC:INT? │
 │     4) 连续失败时重连 transport                                     │
 └────────────────────┬──────────────────────────────────────────────┘
                      │
@@ -142,7 +142,8 @@ pub trait Transport: Send {
   - `sweep(request)`：内部调用 `run_sweep`（扫描在 actor 线程执行，进度通过事件广播）；
   - `subscribe()`：拿到 `tokio::sync::broadcast::Receiver<Event>`；
   - 快照读取：`last_reading()`、`last_status()`、`is_connected()`、`is_simulated()`、`rate_hz` 等（`SharedState` + `RwLock`）。
-- `ServiceOptions` 默认：`poll_interval = 100 ms`、`status_interval = 3 s`、`reconnect_after = 5`。
+- 采集节拍由 `ServiceOptions::from_rate_hz(rate_hz, status_interval, reconnect_after)` 给出，**默认固定 10 Hz**（可 0.5–50 Hz）。调度用绝对时间戳 `next_tick += period`，命令耗时或状态刷新不会造成漂移；`status_interval` 默认 3 s。
+- `SharedState` 同时提供 `rate_target_hz`（目标，固定）与 `rate_hz`（5 s 实测均值）；`/api/v1/health` 返回两者，界面顶栏显示目标值、悬停显示实测值。
 - 事件 `Event`：`Reading`、`Status`、`SweepProgress`、`SweepDone`、`Error`（broadcast 容量 256，慢订阅者会丢旧事件）。
 - 采集循环每次测量同时取 `:FETC?` 与 `:FETC:INT?`，合并成 `Reading` 写入 `SharedState` 并广播。
 - 连续失败达到阈值时调用 `device.reconnect()`（串口重开 / SSH 子进程重建）。
@@ -200,7 +201,7 @@ pub trait Transport: Send {
 
 ### 4.5 启动参数
 
-`--transport`、`--timeout-ms`、`--read-only`、`--poll-ms`、`--status-ms`、`--retries`、`--selftest`、`--verbose`。
+`--transport`、`--timeout-ms`、`--read-only`、`--rate-hz`（默认 10）、`--status-ms`、`--retries`、`--selftest`、`--verbose`。
 
 ---
 

@@ -170,6 +170,8 @@ async fn health(State(state): State<AppState>) -> ApiResult {
         "uptime_s": state.handle.uptime().as_secs_f64(),
         "connected": state.handle.is_connected(),
         "simulated": state.handle.is_simulated(),
+        "rate_hz": state.handle.rate_hz(),
+        "rate_target_hz": state.handle.rate_target_hz(),
     }))
 }
 

@@ -46,8 +46,12 @@ pub struct SharedState {
     pub last_error: Option<String>,
     pub simulated: bool,
     pub started_at: Instant,
-    /// Measured update rate of the acquisition loop, in readings per second.
+    /// Measured update rate of the acquisition loop, in readings per second
+    /// (averaged over the last few seconds).
     pub rate_hz: f64,
+    /// Configured acquisition rate; the loop schedules against this value so
+    /// the cadence stays fixed instead of drifting with command latency.
+    pub rate_target_hz: f64,
     pub readings_total: u64,
     pub last_reading_at: Option<Instant>,
 }
@@ -61,6 +65,23 @@ pub struct ServiceOptions {
     pub status_interval: Duration,
     /// Queue the actor answers when the device stops responding.
     pub reconnect_after: u32,
+}
+
+impl ServiceOptions {
+    /// Fixed acquisition cadence (Hz). Values are clamped to 0.5–50 Hz.
+    pub fn target_rate_hz(&self) -> f64 {
+        (1.0 / self.poll_interval.as_secs_f64()).clamp(0.5, 50.0)
+    }
+
+    /// Builds options from a requested cadence in Hz plus the status period.
+    pub fn from_rate_hz(rate_hz: f64, status_interval: Duration, reconnect_after: u32) -> Self {
+        let rate = rate_hz.clamp(0.5, 50.0);
+        Self {
+            poll_interval: Duration::from_secs_f64(1.0 / rate),
+            status_interval,
+            reconnect_after,
+        }
+    }
 }
 
 impl Default for ServiceOptions {
@@ -130,6 +151,16 @@ impl DeviceHandle {
         self.shared.read().map(|s| s.connected).unwrap_or(false)
     }
 
+    /// Measured acquisition rate (readings per second, averaged over ~5 s).
+    pub fn rate_hz(&self) -> f64 {
+        self.shared.read().map(|s| s.rate_hz).unwrap_or(0.0)
+    }
+
+    /// Configured acquisition rate the scheduler holds.
+    pub fn rate_target_hz(&self) -> f64 {
+        self.shared.read().map(|s| s.rate_target_hz).unwrap_or(0.0)
+    }
+
     pub fn is_simulated(&self) -> bool {
         self.shared.read().map(|s| s.simulated).unwrap_or(false)
     }
@@ -168,6 +199,7 @@ impl DeviceService {
             simulated,
             started_at: Instant::now(),
             rate_hz: 0.0,
+            rate_target_hz: options.target_rate_hz(),
             readings_total: 0,
             last_reading_at: None,
         }));
@@ -216,19 +248,21 @@ fn actor_loop(
     events: broadcast::Sender<Event>,
 ) {
     let mut settings = crate::model::Settings::default();
-    let mut next_status = Instant::now();
+    let period = options.poll_interval.max(Duration::from_millis(20));
+    // Absolute schedule: every tick is `n * period` from the start, so slow
+    // commands or a status refresh never make the cadence drift.
+    let mut next_tick = Instant::now();
+    let mut next_status = Instant::now() + options.status_interval;
     let mut failures: u32 = 0;
-    let mut last_reading: Option<Reading> = None;
     let mut rate_window: Vec<Instant> = Vec::new();
+    const RATE_WINDOW: Duration = Duration::from_secs(5);
 
     loop {
-        let next_poll = Instant::now() + options.poll_interval;
-        let wait = if next_status < next_poll {
-            next_status.saturating_duration_since(Instant::now())
-        } else {
-            next_poll.saturating_duration_since(Instant::now())
-        };
-
+        let now = Instant::now();
+        let mut wait = next_tick.saturating_duration_since(now);
+        if next_status < next_tick {
+            wait = wait.min(next_status.saturating_duration_since(now));
+        }
         match job_rx.recv_timeout(wait) {
             Ok(job) => {
                 let result = job(&mut device);
@@ -249,13 +283,81 @@ fn actor_loop(
                         let _ = events.send(Event::Error(message));
                     }
                 }
-                continue;
+                // Do not swallow a due measurement tick: fall through to the
+                // poll block below. A job only delays it by its own run time.
+                if next_tick <= Instant::now() {
+                    next_tick = Instant::now();
+                }
             }
             Err(std_mpsc::RecvTimeoutError::Timeout) => {}
             Err(std_mpsc::RecvTimeoutError::Disconnected) => break,
         }
 
-        // Refresh the whole state from time to time.
+        // 1) Poll first: the status refresh below then lands inside the slack
+        //    of the current period instead of pushing the next poll out.
+        let now = Instant::now();
+        if now >= next_tick {
+            next_tick += period;
+            match device.reading(&settings) {
+                Ok(reading) => {
+                    if failures >= options.reconnect_after {
+                        tracing::info!("device responding again after {failures} failures");
+                    }
+                    failures = 0;
+                    let now = Instant::now();
+                    rate_window.push(now);
+                    while rate_window
+                        .first()
+                        .map(|t| now.duration_since(*t))
+                        .unwrap_or_default()
+                        > RATE_WINDOW
+                    {
+                        rate_window.remove(0);
+                    }
+                    let span = rate_window
+                        .first()
+                        .map(|t| now.duration_since(*t).as_secs_f64())
+                        .unwrap_or(0.0);
+                    let measured = if span > 0.0 && rate_window.len() > 1 {
+                        (rate_window.len() - 1) as f64 / span
+                    } else {
+                        0.0
+                    };
+                    if let Ok(mut s) = shared.write() {
+                        s.connected = true;
+                        s.reading = Some(reading.clone());
+                        s.last_reading_at = Some(now);
+                        s.readings_total += 1;
+                        s.rate_hz = measured;
+                        s.last_error = None;
+                    }
+                    let _ = events.send(Event::Reading(reading));
+                }
+                Err(e) => {
+                    failures += 1;
+                    let message = e.to_string();
+                    tracing::warn!(failures, error = %message, "poll failed");
+                    if let Ok(mut s) = shared.write() {
+                        s.connected = false;
+                        s.last_error = Some(message.clone());
+                    }
+                    if failures % options.reconnect_after == 0 {
+                        tracing::warn!("attempting to reconnect the device transport");
+                        if let Err(re) = device.reconnect() {
+                            tracing::error!(error = %re, "reconnect failed");
+                        }
+                    }
+                    let _ = events.send(Event::Error(message));
+                    thread::sleep(Duration::from_millis(250));
+                }
+            }
+            if next_tick < Instant::now() {
+                next_tick = Instant::now() + period;
+            }
+        }
+
+        // 2) Refresh the whole instrument state; this runs after the poll so a
+        //    20-query snapshot cannot delay the measurement cadence.
         if Instant::now() >= next_status {
             next_status = Instant::now() + options.status_interval;
             match device.snapshot() {
@@ -273,54 +375,6 @@ fn actor_loop(
                 }
             }
         }
-
-        // Poll one measurement.
-        match device.reading(&settings) {
-            Ok(reading) => {
-                if failures >= options.reconnect_after {
-                    tracing::info!("device responding again after {failures} failures");
-                }
-                failures = 0;
-                let now = Instant::now();
-                rate_window.push(now);
-                while rate_window
-                    .first()
-                    .map(|t| now.duration_since(*t))
-                    .unwrap_or_default()
-                    > Duration::from_secs(1)
-                {
-                    rate_window.remove(0);
-                }
-                if let Ok(mut s) = shared.write() {
-                    s.connected = true;
-                    s.reading = Some(reading.clone());
-                    s.last_reading_at = Some(now);
-                    s.readings_total += 1;
-                    s.rate_hz = rate_window.len() as f64;
-                    s.last_error = None;
-                }
-                last_reading = Some(reading.clone());
-                let _ = events.send(Event::Reading(reading));
-            }
-            Err(e) => {
-                failures += 1;
-                let message = e.to_string();
-                tracing::warn!(failures, error = %message, "poll failed");
-                if let Ok(mut s) = shared.write() {
-                    s.connected = false;
-                    s.last_error = Some(message.clone());
-                }
-                if failures % options.reconnect_after == 0 {
-                    tracing::warn!("attempting to reconnect the device transport");
-                    if let Err(re) = device.reconnect() {
-                        tracing::error!(error = %re, "reconnect failed");
-                    }
-                }
-                let _ = events.send(Event::Error(message));
-                thread::sleep(Duration::from_millis(250));
-            }
-        }
-        let _ = &last_reading;
     }
     tracing::info!("device actor stopped");
 }

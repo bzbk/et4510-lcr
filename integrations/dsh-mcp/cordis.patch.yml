@@ -18,4 +18,6 @@
         args:
           - '--transport'
           - 'http://192.168.10.68:4580'
+          - '--rate-hz'
+          - '2'
         failOnStartupError: false

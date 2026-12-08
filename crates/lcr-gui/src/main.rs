@@ -44,12 +44,14 @@ struct Args {
     #[arg(long, short = 'p', default_value_t = 4580)]
     port: u16,
 
-    /// Background acquisition interval, in milliseconds.
-    #[arg(long, default_value_t = 120)]
-    poll_ms: u64,
+    /// Fixed dashboard refresh rate, in Hz (0.5–50). The acquisition loop
+    /// schedules against this value, so the rate does not drift.
+    #[arg(long, default_value_t = 10.0)]
+    rate_hz: f64,
 
-    /// Full instrument-state refresh interval, in milliseconds.
-    #[arg(long, default_value_t = 3000)]
+    /// Full instrument-state refresh interval, in milliseconds (reads ~30
+    /// SCPI commands, so keep it well above the sample period).
+    #[arg(long, default_value_t = 5000)]
     status_ms: u64,
 
     /// Server reply timeout per SCPI command, in milliseconds.
@@ -116,9 +118,12 @@ async fn main() {
     let service = DeviceService::start(
         device,
         ServiceOptions {
-            poll_interval: Duration::from_millis(args.poll_ms.max(20)),
             status_interval: Duration::from_millis(args.status_ms.max(500)),
-            ..Default::default()
+            ..ServiceOptions::from_rate_hz(
+                args.rate_hz,
+                Duration::from_millis(args.status_ms.max(500)),
+                5,
+            )
         },
     );
     let handle = service.handle();

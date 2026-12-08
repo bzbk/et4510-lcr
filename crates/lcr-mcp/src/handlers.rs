@@ -120,10 +120,16 @@ async fn identify(ctx: &Ctx) -> ToolResult {
         .call(|d: &mut Et4510| d.info())
         .await
         .map_err(to_rpc)?;
-    let (connected, simulated, rate, readings) = {
+    let (connected, simulated, rate, rate_target, readings) = {
         let shared = ctx.handle.shared();
         let s = shared.read().unwrap();
-        (s.connected, s.simulated, s.rate_hz, s.readings_total)
+        (
+            s.connected,
+            s.simulated,
+            s.rate_hz,
+            s.rate_target_hz,
+            s.readings_total,
+        )
     };
     Ok(json!({
         "ok": true,
@@ -132,6 +138,7 @@ async fn identify(ctx: &Ctx) -> ToolResult {
         "connected": connected,
         "simulated": simulated,
         "rate_hz": rate,
+        "rate_target_hz": rate_target,
         "readings": readings,
         "server_version": ctx.version,
     }))
