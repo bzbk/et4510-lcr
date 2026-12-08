@@ -1277,7 +1277,6 @@
     if (modeChip) modeChip.className = 'chip' + (reading.mode === 'deviation' ? ' warn' : reading.mode === 'unknown' ? ' ghost' : '');
     const timeText = fmtClock(reading.timestamp);
     setText('readingTimeChip', timeText);
-    setText('readingTime', timeText);
     setText('readingFmt', reading.formatted || '—');
     setText('primaryFoot', [modeText, equivLabel(settings.equivalent), fmtHz(settings.frequency_hz), triggerLabel(settings.trigger_source)].filter(Boolean).join(' · '));
     const rawSecondary = reading.raw && Number.isFinite(reading.raw.secondary) ? reading.raw.secondary : null;
@@ -2297,15 +2296,6 @@
     $('remoteStateChip').className = 'chip ' + (settings.remote ? 'warn' : 'ghost');
     $('remoteWarn').hidden = !settings.remote;
     setText('sysStateChip', store.conn === 'online' ? (IS_MOCK ? '模拟运行中' : '运行中') : store.conn === 'offline' ? '连接中断' : '连接中');
-    const pageNames = { MEASUREMENT: '测量页 MEAS', COMPSET: '比较器页 COMPset', SYSTEM: '系统页 SYSTem' };
-    setText('sysDisplayPage', pageNames[normEnum(settings.display_page)] || (settings.display_page || '—'));
-    setText('sysStartMode', normEnum(settings.start_mode) === 'LAST' ? '上次设置 LAST' : '默认设置 DEFAULT');
-    setText('sysTriggerSource', triggerLabel(settings.trigger_source));
-    const comparator = status.comparator || {};
-    const binInfo = normalizeBin(comparator.bin);
-    setText('sysListState', settings.list_enabled ? '已启用 · ' + (normEnum(settings.list_mode) === 'STEP' ? '步进' : '顺序') : '已关闭');
-    setText('sysComparatorState', settings.comparator_on ? '开 · ' + binInfo.label : '关');
-    setText('sysRemoteState', settings.remote ? '远程' : '本地');
   }
 
   function applyDevice(payload) {

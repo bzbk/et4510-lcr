@@ -7,7 +7,7 @@ East Tester **ET4510**（ET44/ET45 系列）LCR 数字电桥的远程控制工�
 
 | 测量页 | 扫频页 |
 |---|---|
-| ![测量页](docs/screenshots/ui-measure.png) | ![扫频页](docs/screenshots/ui-sweep.png) |
+| ![测量页](docs/screenshots/ui-measure.jpg) | ![扫频页](docs/screenshots/ui-sweep.jpg) |
 
 （截图为 `?mock=1` 离线模拟模式下的界面。）
 
