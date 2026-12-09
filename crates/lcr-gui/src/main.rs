@@ -75,61 +75,19 @@ async fn main() {
 
     let transport = args.transport.clone();
     let timeout = Duration::from_millis(args.timeout_ms);
-    let mut device = None;
-    let mut last_error = String::new();
-    for attempt in 1..=3 {
-        let spec = transport.clone();
-        match tokio::task::spawn_blocking(move || {
-            let mut device = Et4510::open(&spec)?;
-            device.set_timeout(timeout);
-            device.prepare()?;
-            Ok::<Et4510, et4510::Error>(device)
-        })
-        .await
-        {
-            Ok(Ok(opened)) => {
-                device = Some(opened);
-                break;
-            }
-            Ok(Err(e)) => {
-                last_error = e.to_string();
-                tracing::warn!(attempt, error = %last_error, "could not open instrument");
-            }
-            Err(e) => {
-                last_error = e.to_string();
-                tracing::warn!(attempt, error = %last_error, "device task failed");
-            }
-        }
-        if attempt < 3 {
-            tokio::time::sleep(Duration::from_secs(1)).await;
-        }
-    }
-    let Some(device) = device else {
-        eprintln!(
-            "lcr-gui: cannot open instrument {transport}: {last_error}\n\
-             hint: pass --transport sim: for a demo, or check the USB cable / SSH key."
-        );
-        std::process::exit(2);
+    let options = ServiceOptions {
+        status_interval: Duration::from_millis(args.status_ms.max(500)),
+        ..ServiceOptions::from_rate_hz(
+            args.rate_hz,
+            Duration::from_millis(args.status_ms.max(500)),
+            5,
+        )
     };
-
-    let info = device
-        .clone_info()
-        .unwrap_or_else(|| "ET4510 (unknown identity)".to_string());
-    let service = DeviceService::start(
-        device,
-        ServiceOptions {
-            status_interval: Duration::from_millis(args.status_ms.max(500)),
-            ..ServiceOptions::from_rate_hz(
-                args.rate_hz,
-                Duration::from_millis(args.status_ms.max(500)),
-                5,
-            )
-        },
-    );
-    let handle = service.handle();
+    let handle_slot: Arc<std::sync::RwLock<Option<et4510::DeviceHandle>>> =
+        Arc::new(std::sync::RwLock::new(None));
 
     let state = api::AppState {
-        handle: handle.clone(),
+        handle: Arc::clone(&handle_slot),
         version,
         sweep_busy: Arc::new(AtomicBool::new(false)),
         read_only: args.read_only,
@@ -147,7 +105,7 @@ async fn main() {
     };
     let local = listener.local_addr().unwrap_or(addr);
 
-    println!("lcr-gui {version} — {info}");
+    println!("lcr-gui {version}");
     println!("  listening on http://{}", local);
     for url in lan_urls(local.port()) {
         println!("  reachable at  {url}");
@@ -155,6 +113,7 @@ async fn main() {
     if args.read_only {
         println!("  read-only mode: state-changing requests will be rejected");
     }
+    println!("  instrument: waiting for {transport}");
     println!("  press Ctrl-C to stop");
 
     if args.open {
@@ -168,13 +127,65 @@ async fn main() {
         println!("\nlcr-gui: shutting down");
     };
 
+    // Supervisor: keep retrying the instrument in the background while the HTTP
+    // server already serves the dashboard.  Once it answers, start the actor.
+    {
+        let slot = Arc::clone(&handle_slot);
+        let transport = transport.clone();
+        tokio::spawn(async move {
+            let mut announced = false;
+            loop {
+                let spec = transport.clone();
+                let opened = tokio::task::spawn_blocking(move || {
+                    let mut device = Et4510::open(&spec)?;
+                    device.set_timeout(timeout);
+                    device.prepare()?;
+                    Ok::<Et4510, et4510::Error>(device)
+                })
+                .await;
+                match opened {
+                    Ok(Ok(device)) => {
+                        let description = device
+                            .clone_info()
+                            .unwrap_or_else(|| "instrument".to_string());
+                        let service = DeviceService::start(device, options.clone());
+                        if let Ok(mut guard) = slot.write() {
+                            *guard = Some(service.handle());
+                        }
+                        // The service owns the actor thread for the whole process
+                        // lifetime; leaking it here is deliberate.
+                        Box::leak(Box::new(service));
+                        println!("lcr-gui: instrument connected — {description}");
+                        break;
+                    }
+                    Ok(Err(error)) => {
+                        if !announced {
+                            eprintln!(
+                                "lcr-gui: instrument not ready yet ({error}); retrying every 3 s"
+                            );
+                            announced = true;
+                        }
+                    }
+                    Err(join_error) => {
+                        if !announced {
+                            eprintln!(
+                                "lcr-gui: instrument probe task failed ({join_error}); retrying every 3 s"
+                            );
+                            announced = true;
+                        }
+                    }
+                }
+                tokio::time::sleep(Duration::from_secs(3)).await;
+            }
+        });
+    }
+
     if let Err(e) = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown)
         .await
     {
         eprintln!("lcr-gui: server error: {e}");
     }
-    drop(service);
 }
 
 fn init_tracing() {

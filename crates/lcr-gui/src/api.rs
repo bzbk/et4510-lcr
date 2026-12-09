@@ -28,12 +28,34 @@ use tokio_stream::wrappers::BroadcastStream;
 use crate::web;
 
 /// Shared state for every handler.
+///
+/// The handle is optional: the dashboard starts (and serves its UI plus a clear
+/// "instrument not connected" error) even when the USB cable is unplugged or the
+/// SSH transport is down, and the supervisor fills it in once the meter answers.
 #[derive(Clone)]
 pub struct AppState {
-    pub handle: et4510::DeviceHandle,
+    pub handle: Arc<std::sync::RwLock<Option<et4510::DeviceHandle>>>,
     pub version: &'static str,
     pub sweep_busy: Arc<AtomicBool>,
     pub read_only: bool,
+}
+
+impl AppState {
+    /// Returns the live device handle or a 503 error envelope.
+    pub fn device(&self) -> Result<et4510::DeviceHandle, ApiError> {
+        self.handle
+            .read()
+            .ok()
+            .and_then(|guard| guard.clone())
+            .ok_or_else(|| {
+                ApiError::unavailable("仪表未连接：等待 USB 串口 / SSH 链路恢复（后台每 3 秒重试）")
+            })
+    }
+
+    #[allow(dead_code)]
+    pub fn has_device(&self) -> bool {
+        self.handle.read().map(|g| g.is_some()).unwrap_or(false)
+    }
 }
 
 /// Uniform error envelope: `{"ok":false,"error":"…"}`.
@@ -68,6 +90,13 @@ impl ApiError {
     fn forbidden(message: impl Into<String>) -> Self {
         Self {
             status: StatusCode::FORBIDDEN,
+            message: message.into(),
+        }
+    }
+
+    fn unavailable(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::SERVICE_UNAVAILABLE,
             message: message.into(),
         }
     }
@@ -164,24 +193,39 @@ fn static_body(body: &'static str, content_type: &'static str) -> Response {
 // ---------------------------------------------------------------------------
 
 async fn health(State(state): State<AppState>) -> ApiResult {
+    // Always answers 200: clients use it to distinguish "dashboard down" from
+    // "dashboard up, meter unplugged".
+    if let Ok(handle) = state.device() {
+        return ok(json!({
+            "ok": true,
+            "version": state.version,
+            "uptime_s": handle.uptime().as_secs_f64(),
+            "connected": handle.is_connected(),
+            "simulated": handle.is_simulated(),
+            "waiting_for_device": false,
+            "rate_hz": handle.rate_hz(),
+            "rate_target_hz": handle.rate_target_hz(),
+        }));
+    }
     ok(json!({
         "ok": true,
         "version": state.version,
-        "uptime_s": state.handle.uptime().as_secs_f64(),
-        "connected": state.handle.is_connected(),
-        "simulated": state.handle.is_simulated(),
-        "rate_hz": state.handle.rate_hz(),
-        "rate_target_hz": state.handle.rate_target_hz(),
+        "uptime_s": 0.0,
+        "connected": false,
+        "simulated": false,
+        "waiting_for_device": true,
+        "rate_hz": 0.0,
+        "rate_target_hz": 0.0,
     }))
 }
 
 async fn device(State(state): State<AppState>) -> ApiResult {
     let info = state
-        .handle
+        .device()?
         .call(|d: &mut Et4510| d.info())
         .await
         .map_err(ApiError::from)?;
-    let status = state.handle.last_status();
+    let status = state.device()?.last_status();
     let transport = status
         .as_ref()
         .and_then(|s| s.transport.clone())
@@ -195,8 +239,8 @@ async fn device(State(state): State<AppState>) -> ApiResult {
             "hardware": info.hardware,
             "serial": info.serial,
             "transport": transport,
-            "simulated": state.handle.is_simulated(),
-            "connected": state.handle.is_connected(),
+            "simulated": state.device()?.is_simulated(),
+            "connected": state.device()?.is_connected(),
         }
     }))
 }
@@ -204,11 +248,11 @@ async fn device(State(state): State<AppState>) -> ApiResult {
 async fn status(State(state): State<AppState>) -> ApiResult {
     // Serve the cached snapshot; the actor refreshes it every few seconds and a
     // dashboard refresh should never hammer the serial link.
-    if let Some(status) = state.handle.last_status() {
+    if let Some(status) = state.device()?.last_status() {
         return ok(serde_json::to_value(status).map_err(|e| ApiError::internal(e.to_string()))?);
     }
     let status = state
-        .handle
+        .device()?
         .call(|d| d.snapshot())
         .await
         .map_err(ApiError::from)?;
@@ -217,12 +261,12 @@ async fn status(State(state): State<AppState>) -> ApiResult {
 
 async fn reading(State(state): State<AppState>) -> ApiResult {
     let settings = state
-        .handle
+        .device()?
         .last_status()
         .map(|s| s.settings)
         .unwrap_or_default();
     let reading = state
-        .handle
+        .device()?
         .call(move |d| d.reading(&settings))
         .await
         .map_err(ApiError::from)?;
@@ -236,7 +280,7 @@ async fn capabilities(State(state): State<AppState>) -> ApiResult {
         .collect();
     ok(json!({
         "ok": true,
-        "simulated": state.handle.is_simulated(),
+        "simulated": state.device()?.is_simulated(),
         "read_only": state.read_only,
         "limits": et4510::Limits::default(),
         "features": {"sweep": true, "list": true, "comparator": true, "correction": true},
@@ -247,8 +291,8 @@ async fn capabilities(State(state): State<AppState>) -> ApiResult {
 /// Server-sent events: live readings plus the occasional status frame.
 async fn stream(
     State(state): State<AppState>,
-) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let receiver = state.handle.subscribe();
+) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, ApiError> {
+    let receiver = state.device()?.subscribe();
     let stream = BroadcastStream::new(receiver).filter_map(|message| {
         let event = match message {
             Ok(et4510::Event::Reading(reading)) => {
@@ -275,11 +319,11 @@ async fn stream(
             Ok::<_, Infallible>(Event::default().event(name).data(data.unwrap_or_default()))
         })
     });
-    Sse::new(stream).keep_alive(
+    Ok(Sse::new(stream).keep_alive(
         KeepAlive::new()
             .interval(Duration::from_secs(15))
             .text("keepalive"),
-    )
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -297,9 +341,9 @@ async fn apply_and_status<F>(state: &AppState, f: F) -> ApiResult
 where
     F: FnOnce(&mut Et4510) -> et4510::Result<()> + Send + 'static,
 {
-    state.handle.call(f).await.map_err(ApiError::from)?;
+    state.device()?.call(f).await.map_err(ApiError::from)?;
     let status = state
-        .handle
+        .device()?
         .call(|d| d.snapshot())
         .await
         .map_err(ApiError::from)?;
@@ -309,12 +353,12 @@ where
 async fn settings(State(state): State<AppState>, Json(patch): Json<SettingsPatch>) -> ApiResult {
     ensure_writable(&state)?;
     let applied = state
-        .handle
+        .device()?
         .call(move |d| d.apply_patch(&patch))
         .await
         .map_err(ApiError::from)?;
     let status = state
-        .handle
+        .device()?
         .call(|d| d.snapshot())
         .await
         .map_err(ApiError::from)?;
@@ -436,7 +480,7 @@ struct ComparatorBody {
 async fn comparator(State(state): State<AppState>, Json(body): Json<ComparatorBody>) -> ApiResult {
     ensure_writable(&state)?;
     let (state_json, bin) = state
-        .handle
+        .device()?
         .call(move |d| {
             if let Some(on) = body.on {
                 d.set_comparator_on(on)?;
@@ -489,7 +533,7 @@ struct ListBody {
 async fn list(State(state): State<AppState>, Json(body): Json<ListBody>) -> ApiResult {
     ensure_writable(&state)?;
     let points = state
-        .handle
+        .device()?
         .call(move |d| {
             if let Some(enabled) = body.enabled {
                 d.set_list_enabled(enabled)?;
@@ -532,7 +576,7 @@ struct BeepBody {
 async fn beep(State(state): State<AppState>, Json(body): Json<BeepBody>) -> ApiResult {
     ensure_writable(&state)?;
     let (beeper_on, pass, fail) = state
-        .handle
+        .device()?
         .call(move |d| {
             if let Some(on) = body.on {
                 d.set_beeper_on(on)?;
@@ -561,7 +605,7 @@ async fn beep(State(state): State<AppState>, Json(body): Json<BeepBody>) -> ApiR
 async fn trigger(State(state): State<AppState>) -> ApiResult {
     ensure_writable(&state)?;
     state
-        .handle
+        .device()?
         .call(|d| d.trigger())
         .await
         .map_err(ApiError::from)?;
@@ -592,7 +636,7 @@ async fn correction(State(state): State<AppState>, Json(body): Json<CorrectionBo
         return Err(ApiError::bad_request("kind must be \"open\" or \"short\""));
     }
     state
-        .handle
+        .device()?
         .call_with_timeout(Duration::from_secs(180), |d| d.execute_correction())
         .await
         .map_err(ApiError::from)?;
@@ -616,7 +660,7 @@ async fn sweep(State(state): State<AppState>, Json(request): Json<SweepRequest>)
     {
         return Err(ApiError::conflict("a sweep is already running"));
     }
-    let result = state.handle.sweep(request).await;
+    let result = state.device()?.sweep(request).await;
     state.sweep_busy.store(false, Ordering::SeqCst);
     let result = result.map_err(ApiError::from)?;
     ok(json!({"ok": true, "sweep": result}))
@@ -637,7 +681,7 @@ async fn sweep_stream(
     {
         return Err(ApiError::conflict("a sweep is already running"));
     }
-    let handle = state.handle.clone();
+    let handle = state.device()?.clone();
     let busy = Arc::clone(&state.sweep_busy);
     let receiver = handle.subscribe();
     tokio::spawn(async move {
@@ -680,7 +724,7 @@ struct RawBody {
 async fn raw(State(state): State<AppState>, Json(body): Json<RawBody>) -> ApiResult {
     ensure_writable(&state)?;
     let reply = state
-        .handle
+        .device()?
         .call(move |d| d.raw(&body.command))
         .await
         .map_err(ApiError::from)?;
@@ -707,7 +751,7 @@ async fn scpi(State(state): State<AppState>, Json(body): Json<ScpiBody>) -> ApiR
         return Err(ApiError::bad_request("command too long"));
     }
     let exchange = state
-        .handle
+        .device()?
         .call(move |d| d.exchange_bytes(&body.command))
         .await
         .map_err(ApiError::from)?;
